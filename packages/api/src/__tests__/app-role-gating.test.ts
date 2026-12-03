@@ -97,10 +97,14 @@ describe("wiring lock — mixed routers keep the USER/ADMIN split", () => {
     expect(src).toMatch(/cancel: orgProcedure/);
   });
 
-  it("billing: checkout/portal admin; currentPlan stays USER (sidebar reads billingDisabled)", () => {
+  it("billing: checkout/portal are OWNER-only (any app role, 2026-12-03); currentPlan stays USER", () => {
     const src = read("billing.router.ts");
-    expect(src).toMatch(/createCheckout: adminOrgProcedure/);
-    expect(src).toMatch(/createPortalSession: adminOrgProcedure/);
+    // Changed 2026-12-03: workspace owners (often app USERs) must be able to
+    // upgrade when their premium-platform trial ends. Each procedure checks
+    // ctx.membership.role === "OWNER".
+    expect(src).toMatch(/createCheckout: orgProcedure/);
+    expect(src).toMatch(/createPortalSession: orgProcedure/);
+    expect(src.match(/ctx\.membership\.role !== "OWNER"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
     expect(src).toMatch(/currentPlan: orgProcedure/);
   });
 

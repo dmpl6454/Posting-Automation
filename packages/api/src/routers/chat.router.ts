@@ -1,3 +1,4 @@
+import { assertChannelPlatformsAllowed } from "../lib/platform-gate";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, orgProcedure, isAppAdmin } from "../trpc";
@@ -454,6 +455,7 @@ export const chatRouter = createRouter({
           await requirePlan(ctx.organizationId, "STARTER", "Autopilot agents", ctx.isSuperAdmin);
           const p = input.payload as any;
           await assertChannelsOwned(ctx.prisma, ctx.organizationId, p.channelIds || []);
+          await assertChannelPlatformsAllowed(ctx.prisma, ctx.organizationId, p.channelIds || [], ctx.isSuperAdmin);
           const agent = await ctx.prisma.agent.create({
             data: {
               organizationId: ctx.organizationId,
@@ -508,6 +510,7 @@ export const chatRouter = createRouter({
           const p = input.payload as any;
           requireText(p.content, "content");
           await assertChannelsOwned(ctx.prisma, ctx.organizationId, p.channelIds || []);
+          await assertChannelPlatformsAllowed(ctx.prisma, ctx.organizationId, p.channelIds || [], ctx.isSuperAdmin);
           await assertNoTikTokTargets(ctx.prisma, ctx.organizationId, p.channelIds || []);
           const mediaIds: string[] = Array.isArray(p.mediaIds) ? p.mediaIds : [];
           await assertMediaOwned(ctx.prisma, ctx.organizationId, mediaIds);
@@ -602,6 +605,7 @@ export const chatRouter = createRouter({
             requireText(item.content, "content");
             await enforcePlanLimit(ctx.organizationId, "postsPerMonth", ctx.isSuperAdmin);
             await assertChannelsOwned(ctx.prisma, ctx.organizationId, item.channelIds || []);
+            await assertChannelPlatformsAllowed(ctx.prisma, ctx.organizationId, item.channelIds || [], ctx.isSuperAdmin);
             const itemMediaIds: string[] = Array.isArray(item.mediaIds) ? item.mediaIds : [];
             await assertMediaOwned(ctx.prisma, ctx.organizationId, itemMediaIds);
             await assertMediaForPlatforms(ctx.prisma, ctx.organizationId, item.channelIds || [], {
@@ -658,6 +662,7 @@ export const chatRouter = createRouter({
           const p = input.payload as any;
           requireText(p.content, "content");
           await assertChannelsOwned(ctx.prisma, ctx.organizationId, p.channelIds || []);
+          await assertChannelPlatformsAllowed(ctx.prisma, ctx.organizationId, p.channelIds || [], ctx.isSuperAdmin);
           await assertNoTikTokTargets(ctx.prisma, ctx.organizationId, p.channelIds || []);
           const mediaIds: string[] = Array.isArray(p.mediaIds) ? p.mediaIds : [];
           await assertMediaOwned(ctx.prisma, ctx.organizationId, mediaIds);

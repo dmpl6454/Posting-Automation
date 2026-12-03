@@ -83,7 +83,9 @@ const navigation: NavItem[] = [
   // Fix #1: Team visible to OWNER + ADMIN only
   { name: "Team", href: "/dashboard/team", icon: Users, roles: ["OWNER", "ADMIN"], appAdminOnly: true },
   // Fix #1: Billing moved to main nav (was in settingsNav — caused double-highlight)
-  { name: "Billing", href: "/dashboard/settings/billing", icon: CreditCard, roles: ["OWNER", "ADMIN"], appAdminOnly: true },
+  // Workspace owners/admins see Billing whatever their app role (2026-12-03):
+  // trial-ended owners must be able to upgrade. Checkout itself is OWNER-only.
+  { name: "Billing", href: "/dashboard/settings/billing", icon: CreditCard, roles: ["OWNER", "ADMIN"] },
 ];
 
 const settingsNav: NavItem[] = [

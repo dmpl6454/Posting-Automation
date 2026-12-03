@@ -135,6 +135,18 @@ export type { PrismaClient } from "@prisma/client";
 export { getPreauthOrgData, PREAUTH_EMAILS } from "./preauth";
 // S2: single idempotent personal-org provisioner — see ensure-personal-org.ts.
 export { ensurePersonalOrg } from "./ensure-personal-org";
+export {
+  FREE_PLATFORMS,
+  TRIAL_DAYS,
+  isPlatformGateEnabled,
+  isPremiumPlatform,
+  platformAccess,
+  canUsePlatform,
+  platformLabel,
+  premiumPlatformMessage,
+  newTrialEndsAt,
+} from "./platform-access";
+export type { PlatformAccess, PlatformAccessOrg } from "./platform-access";
 // Monitoring hygiene: auto-resolve a channel's open token/auth errors on reconnect.
 export { resolveChannelErrorsOnReconnect } from "./resolve-channel-errors";
 export { verifyAndConsumePhoneOtp, MAX_OTP_ATTEMPTS, PHONE_OTP_PURPOSE } from "./verify-phone-otp";

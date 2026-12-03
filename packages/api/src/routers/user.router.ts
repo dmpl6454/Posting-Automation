@@ -1,3 +1,4 @@
+import { newTrialEndsAt } from "@postautomation/db/src/platform-access";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import bcrypt from "bcryptjs";
@@ -447,6 +448,7 @@ export const userRouter = createRouter({
         data: {
           name: input.name,
           slug,
+          trialEndsAt: newTrialEndsAt(),
           members: {
             create: {
               userId: (ctx.session.user as any).id,

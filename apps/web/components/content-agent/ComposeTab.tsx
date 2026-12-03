@@ -1456,7 +1456,11 @@ ${content}`;
     // Only meaningful in Post mode — `youtubeBlockReason` is null in story mode
     // (a story cannot target YouTube at all).
     if (youtubeBlockReason) {
-      toast({ title: "Cannot publish to YouTube", description: youtubeBlockReason, variant: "destructive" });
+      toast({
+        title: premiumBlock ? "Paid plan needed" : "Cannot publish to YouTube",
+        description: youtubeBlockReason,
+        variant: "destructive",
+      });
       return;
     }
 
@@ -1624,7 +1628,31 @@ ${content}`;
 
   // Block publish if YouTube is selected with: (a) no video, (b) any image attached,
   // or (c) a non-vertical video chosen as a Short.
-  const youtubeBlockReason = hasYouTube
+  // Premium-platform gate (2026-12-03): on a Free workspace with no active trial,
+  // only Facebook/Instagram/Threads can publish. Rides the YouTube blocker so the
+  // buttons, the amber notice and the submit check all pick it up; the server
+  // enforces the same rule (post.create) and the worker backstops it.
+  const { data: planForGate } = trpc.billing.currentPlan.useQuery(undefined, { staleTime: 60_000 });
+  const lockedPremiumPlatforms =
+    planForGate?.platformGate?.access === "locked"
+      ? [
+          ...new Set(
+            (channels ?? [])
+              .filter(
+                (ch: any) =>
+                  selectedChannels.includes(ch.id) &&
+                  !(planForGate.platformGate.freePlatforms as string[]).includes(ch.platform)
+              )
+              .map((ch: any) => premiumPlatformName(ch.platform as string))
+          ),
+        ]
+      : [];
+  const premiumBlock = lockedPremiumPlatforms.length
+    ? `${lockedPremiumPlatforms.join(", ")} ${lockedPremiumPlatforms.length > 1 ? "need" : "needs"} a paid plan — ${
+        planForGate?.platformGate?.trialEndsAt ? "your free trial has ended" : "this workspace is on the Free plan"
+      }. Deselect ${lockedPremiumPlatforms.length > 1 ? "them" : "it"} or upgrade under Billing. Facebook and Instagram stay free.`
+    : null;
+  const youtubeBlockReason = premiumBlock ?? (hasYouTube
     ? !hasVideoAttached
       ? "YouTube requires a video. Attach an MP4/WebM/MOV before publishing."
       : hasImageAttached
@@ -1632,7 +1660,7 @@ ${content}`;
         : shortNeedsVertical
           ? "This video is landscape — YouTube Shorts must be vertical (9:16). Switch the format to “Video”, or attach a vertical clip."
           : null
-    : null;
+    : null);
 
   // Why this post has no usable caption yet, or null. An empty shared caption is
   // fine once EVERY selected channel carries its own — see lib/caption-coverage.
@@ -3473,4 +3501,10 @@ ${content}`;
       )}
     </div>
   );
+}
+
+/** Platform names as people know them, for the premium-plan notice. */
+function premiumPlatformName(platform: string): string {
+  const names: Record<string, string> = { TWITTER: "X", YOUTUBE: "YouTube", LINKEDIN: "LinkedIn", TIKTOK: "TikTok", WORDPRESS: "WordPress", DEVTO: "dev.to" };
+  return names[platform] ?? platform.charAt(0) + platform.slice(1).toLowerCase();
 }
