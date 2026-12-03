@@ -36,6 +36,7 @@ import {
   KeyRound,
   Loader2,
   RefreshCw,
+  Lock,
 } from "lucide-react";
 import { PlatformIcon } from "~/components/icons/platform-icons";
 import { ChannelAvatar } from "~/components/channel-avatar";
@@ -48,6 +49,9 @@ type PlatformAuthInfo = {
   displayName: string;
   authType: "oauth" | "token";
   configured: boolean;
+  /** Premium-platform gate (2026-12-03): non-Meta platform / not usable on this plan now. */
+  premium?: boolean;
+  locked?: boolean;
   description: string;
   helpUrl: string | null;
   helpLinkLabel?: string | null;
@@ -566,6 +570,17 @@ export default function ChannelsPage() {
           variant: "destructive",
         });
       }
+      return;
+    }
+
+    if (info.locked) {
+      // Premium platform on a Free workspace whose trial ended (or never had
+      // one): connecting would be refused server-side, so go straight to Billing.
+      toast({
+        title: `${info.displayName} needs a paid plan`,
+        description: "Facebook and Instagram are free. Upgrade to connect every other platform.",
+      });
+      window.location.assign("/dashboard/settings/billing");
       return;
     }
 
@@ -1372,6 +1387,7 @@ export default function ChannelsPage() {
               const info = authInfoByPlatform.get(p.platform);
               const isToken = info?.authType === "token";
               const needsSetup = info?.authType === "oauth" && info.configured === false;
+              const locked = info?.locked === true;
               return (
                 <button
                   key={p.platform}
@@ -1387,7 +1403,16 @@ export default function ChannelsPage() {
                         now rides with the status line below. */}
                     <p className="truncate font-medium">{p.displayName}</p>
                     <div className="mt-0.5 flex items-center gap-1.5">
-                      {isToken && (
+                      {locked && (
+                        <Badge
+                          variant="outline"
+                          data-testid="platform-premium-badge"
+                          className="shrink-0 text-[9px] border-gold/50 text-gold"
+                        >
+                          Premium
+                        </Badge>
+                      )}
+                      {isToken && !locked && (
                         <Badge variant="secondary" className="shrink-0 text-[9px]">
                           Token
                         </Badge>
@@ -1401,7 +1426,9 @@ export default function ChannelsPage() {
                         </Badge>
                       )}
                       <p className="truncate text-xs text-muted-foreground">
-                        {isToken
+                        {locked
+                          ? "Upgrade to connect"
+                          : isToken
                           ? "No developer app needed"
                           : needsSetup
                           ? "Credentials missing"
@@ -1409,7 +1436,9 @@ export default function ChannelsPage() {
                       </p>
                     </div>
                   </div>
-                  {needsSetup ? (
+                  {locked ? (
+                    <Lock className="h-4 w-4 shrink-0 text-gold" />
+                  ) : needsSetup ? (
                     <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
                   ) : isToken ? (
                     <KeyRound className="h-4 w-4 shrink-0 text-muted-foreground opacity-70 group-hover:opacity-100" />

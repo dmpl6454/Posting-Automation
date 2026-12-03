@@ -140,6 +140,10 @@ model Organization {
   stripeSubscriptionId String?   @unique
   plan                 PlanType  @default(FREE)
   planExpiresAt        DateTime?
+  /// 7-day free trial of premium (non-Meta) platforms (2026-12-03). Set for
+  /// every new workspace; NULL = never had one. Read only through
+  /// platformAccess() in packages/db/src/platform-access.ts.
+  trialEndsAt          DateTime?
 
   /// Which Meta OAuth app NEW Facebook/Instagram connections in this org use.
   /// NULL (the default, and every pre-existing org) = the legacy app.

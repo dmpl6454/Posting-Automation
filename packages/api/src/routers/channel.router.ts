@@ -1,3 +1,5 @@
+import { assertPlatformsAllowed } from "../lib/platform-gate";
+import { platformAccess, isPremiumPlatform, canUsePlatform } from "@postautomation/db/src/platform-access";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, orgProcedure } from "../trpc";
@@ -184,12 +186,22 @@ export const channelRouter = createRouter({
     // missing must show "Setup required", not a Connect button that throws.
     const org = await ctx.prisma.organization.findUnique({
       where: { id: ctx.organizationId },
-      select: { metaAppId: true },
+      select: { metaAppId: true, plan: true, trialEndsAt: true },
     });
+    // Premium-platform gate: `premium` marks non-Meta platforms, `locked` says
+    // this workspace can't connect them right now (UI shows an upgrade badge).
+    const access = platformAccess(
+      { plan: org?.plan ?? "FREE", trialEndsAt: org?.trialEndsAt ?? null },
+      { isSuperAdmin: ctx.isSuperAdmin }
+    );
 
     return getSupportedPlatforms().map((platform) => {
       const provider = getSocialProvider(platform);
       const platformKey = String(platform);
+      const gate = {
+        premium: isPremiumPlatform(platformKey),
+        locked: !canUsePlatform(platformKey, access),
+      };
 
       if (TOKEN_PLATFORM_SET.has(platformKey)) {
         const spec = TOKEN_PLATFORM_SPECS[platformKey as TokenPlatform];
@@ -204,6 +216,7 @@ export const channelRouter = createRouter({
           steps: spec.steps,
           features: spec.features ?? null,
           fields: spec.fields,
+          ...gate,
         };
       }
 
@@ -228,6 +241,7 @@ export const channelRouter = createRouter({
         steps: [] as string[],
         features: null,
         fields: [] as never[],
+        ...gate,
       };
     });
   }),
@@ -237,6 +251,8 @@ export const channelRouter = createRouter({
     .mutation(async ({ ctx, input }) => {
       // Enforce plan limit for connected channels
       await enforcePlanLimit(ctx.organizationId, "channels", ctx.isSuperAdmin);
+      // Premium platforms need a paid plan or an active trial (Meta stays free).
+      await assertPlatformsAllowed(ctx.prisma, ctx.organizationId, [input.platform], ctx.isSuperAdmin);
 
       const provider = getSocialProvider(input.platform as any);
 
@@ -433,6 +449,7 @@ export const channelRouter = createRouter({
     )
     .mutation(async ({ ctx, input }) => {
       await enforcePlanLimit(ctx.organizationId, "channels", ctx.isSuperAdmin);
+      await assertPlatformsAllowed(ctx.prisma, ctx.organizationId, [input.platform], ctx.isSuperAdmin);
 
       const validated = await validateAndBuildChannel(
         input.platform as TokenPlatform,

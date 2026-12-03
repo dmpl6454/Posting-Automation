@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { Organization, PrismaClient } from "@prisma/client";
 import { getPreauthOrgData } from "./preauth";
+import { newTrialEndsAt } from "./platform-access";
 
 /**
  * Idempotent personal-org provisioning.
@@ -79,6 +80,8 @@ export async function ensurePersonalOrg(
         data: {
           name: `${displayName}'s Workspace`,
           slug: `org-${userId.slice(0, 8)}-${Date.now().toString(36)}`,
+          // Every new workspace gets the 7-day premium-platform trial.
+          trialEndsAt: newTrialEndsAt(),
           ...(preauthData ?? {}),
           members: {
             create: {

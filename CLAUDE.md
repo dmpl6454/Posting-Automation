@@ -4365,3 +4365,32 @@ Finder appends `" 2"` when resolving a filename collision (duplicate-on-copy, or
 - TypeScript strict, shared base config in [tsconfig.base.json](tsconfig.base.json)
 - Workspace package names: `@postautomation/<name>`
 - Cross-workspace imports use the package name, not relative paths
+
+## 💳 7-day trial + premium platforms (2026-12-03, branch `feat/trial-and-platform-gating-2026-12-03`)
+
+**Owner decision:** Facebook, Instagram and Threads are free. Every other platform (X, YouTube,
+LinkedIn, TikTok, Snapchat, Pinterest, Reddit, Telegram, …) needs **any paid plan** (STARTER and up)
+or an active **7-day trial**. Only this gate turns on: post/AI/channel limits stay off
+(`BILLING_DISABLED=true` is untouched). Super admins are exempt.
+
+- **Switch:** `PLATFORM_GATE_ENABLED=true`, fail-CLOSED (`=== "true"`), plumbed for **web AND worker**.
+  Off ⇒ every helper returns before touching the database. The rule is ONE pure module,
+  [platform-access.ts](packages/db/src/platform-access.ts).
+- ⚠️ **Import it from `@postautomation/db/src/platform-access`, not the package root.** Many tests
+  `vi.mock("@postautomation/db", () => ({ prisma }))`; a root import turns every helper into a
+  missing-export throw (94 failures when first tried).
+- **`Organization.trialEndsAt DateTime?`**: stamped `now + 7d` by `ensurePersonalOrg` and
+  `user.createOrganization`. NULL on a Free org = no trial (locked once the gate is on).
+- **Enforced at:** `channel.getOAuthUrl`/`connectWithToken`, `post.create`/`update`/`publishNow`,
+  every chat action that writes channel targets (`assertChannelPlatformsAllowed` after
+  `assertChannelsOwned`), and a **worker backstop** in post-publish (covers autopilot/bulk/scheduled
+  posts made before the trial ended): FAILED + `UnrecoverableError`, never retried.
+- **UI:** Channels shows a "Premium" badge and sends a locked connect to Billing; Compose blocks
+  publishing to locked channels (rides the YouTube blocker); Billing shows trial days left.
+- **Billing is now open to workspace OWNERs** (was app-admin only): new signups are app role USER,
+  so without this a trial-ended owner could not upgrade. `createCheckout`/`createPortalSession` are
+  `orgProcedure` + their existing OWNER check.
+- **Existing workspaces:** run [scripts/grant-platform-trials.sql](scripts/grant-platform-trials.sql)
+  once when enabling (8 Free workspaces with non-Meta channels on 2026-12-03). Channels and history
+  are never removed; only new connects and publishes stop.
+- ⚠️ Stripe on prod has only `STRIPE_STARTER_PRICE_ID` — Starter is the only purchasable plan.

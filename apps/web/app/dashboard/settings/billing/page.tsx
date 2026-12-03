@@ -1,5 +1,4 @@
 "use client";
-import { RequireAppAdmin } from "~/components/auth/require-app-admin";
 
 import { trpc } from "~/lib/trpc/client";
 import { Button } from "~/components/ui/button";
@@ -64,6 +63,8 @@ function BillingPageInner() {
             : `Your subscription is managed through Stripe. Choose a paid plan below to start a subscription — "Manage Billing" unlocks then, for updating your card, changing plans, or downloading invoices.`}
         </p>
       </div>
+
+      <PlatformTrialNote gate={currentPlan?.platformGate} />
 
       {/* Current Plan */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-border bg-card p-[22px]">
@@ -205,13 +206,53 @@ function BillingPageInner() {
   );
 }
 
-// App-level RBAC (2026-07-17): this page is an admin-only area. Server-side
-// enforcement lives in tRPC (adminOrgProcedure); this wrapper only provides a
-// clear "Admin access required" screen for USER-role deep links.
+// Open to workspace owners/admins of any app role (2026-12-03): an owner whose
+// premium-platform trial ended must be able to upgrade. Checkout and the Stripe
+// portal are OWNER-only on the server.
 export default function BillingPage() {
+  return <BillingPageInner />;
+}
+
+/**
+ * Premium-platform trial status (2026-12-03). Facebook and Instagram are free;
+ * every other platform needs a paid plan or the 7-day trial.
+ */
+function PlatformTrialNote({
+  gate,
+}: {
+  gate?: { enabled: boolean; access: string; trialEndsAt: string | Date | null } | null;
+}) {
+  if (!gate?.enabled) return null;
+  if (gate.access === "paid" || gate.access === "super_admin") return null;
+  const ends = gate.trialEndsAt ? new Date(gate.trialEndsAt) : null;
+  const daysLeft = ends ? Math.max(0, Math.ceil((ends.getTime() - Date.now()) / 86_400_000)) : 0;
+  const onTrial = gate.access === "trial";
   return (
-    <RequireAppAdmin>
-      <BillingPageInner />
-    </RequireAppAdmin>
+    <div
+      data-testid="platform-trial-note"
+      className={`flex items-start gap-3 rounded-[12px] border px-4 py-3.5 ${
+        onTrial ? "border-gold/40 bg-gold/[0.08]" : "border-destructive/40 bg-destructive/[0.06]"
+      }`}
+    >
+      <Zap className={`mt-px h-[15px] w-[15px] shrink-0 ${onTrial ? "text-gold" : "text-destructive"}`} />
+      <p className="text-[12.5px] leading-[1.65]">
+        {onTrial ? (
+          <>
+            <span className="font-semibold">
+              Free trial: {daysLeft} day{daysLeft === 1 ? "" : "s"} left
+            </span>
+            {ends ? ` (ends ${ends.toLocaleDateString(undefined, { day: "numeric", month: "short" })})` : ""}. X, YouTube,
+            LinkedIn, TikTok, Snapchat and every other platform work until then. After that they need a paid plan —
+            Facebook and Instagram stay free.
+          </>
+        ) : (
+          <>
+            <span className="font-semibold">{ends ? "Your free trial has ended." : "You're on the Free plan."}</span>{" "}
+            Facebook and Instagram are free. X, YouTube, LinkedIn, TikTok, Snapchat and every other platform need a
+            paid plan — upgrade below to post to them.
+          </>
+        )}
+      </p>
+    </div>
   );
 }

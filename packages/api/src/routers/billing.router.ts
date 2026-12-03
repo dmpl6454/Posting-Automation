@@ -1,6 +1,7 @@
+import { platformAccess, FREE_PLATFORMS } from "@postautomation/db/src/platform-access";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { createRouter, orgProcedure, adminOrgProcedure } from "../trpc";
+import { createRouter, orgProcedure } from "../trpc";
 import {
   PLANS,
   createCheckoutSession,
@@ -18,14 +19,27 @@ export const billingRouter = createRouter({
   currentPlan: orgProcedure.query(async ({ ctx }) => {
     const org = await ctx.prisma.organization.findUniqueOrThrow({
       where: { id: ctx.organizationId },
-      select: { plan: true, planExpiresAt: true, stripeCustomerId: true, stripeSubscriptionId: true },
+      select: { plan: true, planExpiresAt: true, stripeCustomerId: true, stripeSubscriptionId: true, trialEndsAt: true },
     });
+    // Premium-platform gate (2026-12-03): independent of billingDisabled. The UI
+    // shows the trial countdown / upgrade nudge from this, even while every other
+    // plan limit is off.
+    const access = platformAccess(org, { isSuperAdmin: ctx.isSuperAdmin });
+    const platformGate = {
+      enabled: access.kind !== "gate_off",
+      access: access.kind,
+      trialEndsAt: access.kind === "trial" ? access.trialEndsAt : access.kind === "locked" ? access.trialEndedAt : null,
+      freePlatforms: [...FREE_PLATFORMS],
+    };
     // billingDisabled: temporary product switch — when true, all plan/quota gates
     // are bypassed for every org, so the UI should hide plan locks / upgrade nudges.
-    return { ...org, planConfig: PLANS[org.plan] || PLANS.FREE, billingDisabled: isBillingDisabled() };
+    return { ...org, planConfig: PLANS[org.plan] || PLANS.FREE, billingDisabled: isBillingDisabled(), platformGate };
   }),
 
-  createCheckout: adminOrgProcedure
+  // Workspace OWNERS may buy and manage their plan whatever their app role
+  // (2026-12-03): new signups are app USERs, and the premium-platform trial must
+  // have a working upgrade path. The OWNER check below is the real guard.
+  createCheckout: orgProcedure
     .input(z.object({ planType: z.enum(["STARTER", "PROFESSIONAL", "ENTERPRISE"]) }))
     .mutation(async ({ ctx, input }) => {
       if (ctx.membership.role !== "OWNER") {
@@ -50,7 +64,7 @@ export const billingRouter = createRouter({
       return { url: session.url };
     }),
 
-  createPortalSession: adminOrgProcedure.mutation(async ({ ctx }) => {
+  createPortalSession: orgProcedure.mutation(async ({ ctx }) => {
     // 🔒 Security audit 2026-09-28: missing the same OWNER check createCheckout
     // above enforces. adminOrgProcedure gates on the app-wide role, which says
     // nothing about ORG role — without this, any app-ADMIN who is merely a

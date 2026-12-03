@@ -1,3 +1,4 @@
+import { assertPlatformsAllowed } from "../lib/platform-gate";
 import { z } from "zod";
 import { TIKTOK_CHECKPOINT_KEY, TIKTOK_TITLE_MAX } from "@postautomation/social/src/utils/tiktok-posting";
 import { TRPCError } from "@trpc/server";
@@ -405,6 +406,8 @@ export const postRouter = createRouter({
         where: { id: { in: input.channelIds }, organizationId: ctx.organizationId, disconnectedAt: null },
         select: { id: true, platform: true, name: true },
       });
+      // Premium platforms need a paid plan or an active trial (Meta stays free).
+      await assertPlatformsAllowed(ctx.prisma, ctx.organizationId, ownedChannels.map((c) => String(c.platform)), ctx.isSuperAdmin);
       if (ownedChannels.length !== new Set(input.channelIds).size) {
         // Identify which requested IDs are invalid (deleted, or belong to another
         // org). Stale IDs commonly come from a restored draft referencing a channel
@@ -1010,6 +1013,7 @@ export const postRouter = createRouter({
         if (ownedChannels.length !== new Set(channelIds).size) {
           throw new TRPCError({ code: "FORBIDDEN", message: "Some selected channels are no longer available. Please re-select your channels and try again." });
         }
+        await assertPlatformsAllowed(ctx.prisma, ctx.organizationId, ownedChannels.map((c) => String(c.platform)), ctx.isSuperAdmin);
         replacementChannels = ownedChannels as typeof replacementChannels;
       }
 
@@ -1411,6 +1415,10 @@ export const postRouter = createRouter({
       // of the same reel. The operator clears the flag from the post detail page
       // once they have checked the account — see clearPublishAmbiguity.
       const isAmbiguous = (t: { ambiguousAt?: Date | null }) => t.ambiguousAt != null;
+
+      // Premium platforms: refuse up front rather than queue jobs the worker
+      // would fail (the worker checks too, as a backstop).
+      await assertPlatformsAllowed(ctx.prisma, ctx.organizationId, post.targets.map((t) => String(t.channel.platform)), ctx.isSuperAdmin);
 
       // If specific targetIds provided, use those; otherwise use all FAILED/DRAFT/SCHEDULED targets
       // ⚠️ PUBLISHING is excluded as well as PUBLISHED. A mid-flight target has

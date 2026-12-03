@@ -3,6 +3,7 @@ import { postCommentViaProvider, channelPageId } from "../lib/first-comment-post
 import { refreshChannelToken, prismaChannelTokenRefreshDeps } from "../lib/channel-token-refresh";
 import { Worker, type Job, UnrecoverableError } from "bullmq";
 import { prisma } from "@postautomation/db";
+import { platformAccess, canUsePlatform, premiumPlatformMessage, isPlatformGateEnabled } from "@postautomation/db/src/platform-access";
 import {
   getSocialProvider,
   isAmbiguousPublishError,
@@ -497,6 +498,33 @@ export function createPostPublishWorker() {
           data: { status: "FAILED", errorMessage: "Channel is inactive. Re-enable it in the Channels page to publish." },
         });
         return;
+      }
+
+      // 3b2. Premium-platform gate (2026-12-03): non-Meta platforms need a paid
+      // plan or an active trial. The web app refuses new posts already; this is
+      // the backstop for posts scheduled before a trial ended and for every other
+      // producer (autopilot, chat, bulk). Nothing is sent, so FAILED is the truth.
+      // Off unless PLATFORM_GATE_ENABLED=true — then the extra read is skipped too.
+      if (isPlatformGateEnabled()) {
+        const [org, actor] = await Promise.all([
+          prisma.organization.findUnique({
+            where: { id: job.data.organizationId },
+            select: { plan: true, trialEndsAt: true },
+          }),
+          postTarget.post.createdById
+            ? prisma.user.findUnique({ where: { id: postTarget.post.createdById }, select: { isSuperAdmin: true } })
+            : Promise.resolve(null),
+        ]);
+        const access = platformAccess(
+          { plan: org?.plan ?? "FREE", trialEndsAt: org?.trialEndsAt ?? null },
+          { isSuperAdmin: actor?.isSuperAdmin === true }
+        );
+        if (!canUsePlatform(platform, access)) {
+          const reason = premiumPlatformMessage([platform], access);
+          console.warn(`[PostPublish] target ${postTargetId}: ${platform} needs a paid plan or trial — not publishing`);
+          await markTargetFailed(prisma, postTargetId, reason);
+          throw new UnrecoverableError(reason);
+        }
       }
 
       // 3c. Guard: a Meta session already known to be dead (2026-11-10). A
