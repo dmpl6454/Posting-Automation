@@ -170,12 +170,14 @@ export const postRouter = createRouter({
       })
     )
     .query(async ({ ctx, input }) => {
+      // `id` breaks ties so the cursor walk is stable when two posts share a
+      // timestamp (bulk creates); without it a page can repeat or drop a row.
       const orderBy =
         input.sort === "oldest"
-          ? ({ createdAt: "asc" } as const)
+          ? [{ createdAt: "asc" as const }, { id: "asc" as const }]
           : input.sort === "recently_updated"
-            ? ({ updatedAt: "desc" } as const)
-            : ({ createdAt: "desc" } as const);
+            ? [{ updatedAt: "desc" as const }, { id: "desc" as const }]
+            : [{ createdAt: "desc" as const }, { id: "desc" as const }];
 
       const posts = await ctx.prisma.post.findMany({
         where: {
@@ -195,8 +197,11 @@ export const postRouter = createRouter({
 
       let nextCursor: string | undefined;
       if (posts.length > input.limit) {
-        const lastItem = posts.pop();
-        nextCursor = lastItem?.id;
+        // Drop the look-ahead row and point at the LAST row we return. The next
+        // call skips the cursor row (skip: 1), so pointing at the dropped row
+        // (as before 2026-12-11) silently lost one post at every page boundary.
+        posts.pop();
+        nextCursor = posts[posts.length - 1]?.id;
       }
 
       return { posts, nextCursor };
