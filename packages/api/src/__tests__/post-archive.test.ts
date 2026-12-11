@@ -145,7 +145,7 @@ describe("post.list — archived + sort inputs", () => {
     await makeCaller().list({ limit: 20 });
     const args = postFindMany.mock.calls[0]![0];
     expect(args.where.archivedAt).toBeNull();
-    expect(args.orderBy).toEqual({ createdAt: "desc" });
+    expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
   });
 
   it("archived:true shows ONLY archived posts", async () => {
@@ -156,9 +156,27 @@ describe("post.list — archived + sort inputs", () => {
 
   it("maps sort options to the right orderBy", async () => {
     await makeCaller().list({ limit: 20, sort: "oldest" });
-    expect(postFindMany.mock.calls[0]![0].orderBy).toEqual({ createdAt: "asc" });
+    expect(postFindMany.mock.calls[0]![0].orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
 
     await makeCaller().list({ limit: 20, sort: "recently_updated" });
-    expect(postFindMany.mock.calls[1]![0].orderBy).toEqual({ updatedAt: "desc" });
+    expect(postFindMany.mock.calls[1]![0].orderBy).toEqual([{ updatedAt: "desc" }, { id: "desc" }]);
+  });
+});
+
+describe("post.list — paging never drops a post at a page boundary (2026-12-11)", () => {
+  it("nextCursor is the last RETURNED post, so the next page (skip: 1) starts right after it", async () => {
+    postFindMany.mockResolvedValueOnce([{ id: "a" }, { id: "b" }, { id: "c" }]);
+    const res: any = await makeCaller().list({ limit: 2 });
+    expect(res.posts.map((p: any) => p.id)).toEqual(["a", "b"]);
+    expect(res.nextCursor).toBe("b");
+    expect(postFindMany.mock.calls.at(-1)![0].take).toBe(3);
+
+    postFindMany.mockResolvedValueOnce([{ id: "c" }]);
+    const next: any = await makeCaller().list({ limit: 2, cursor: "b" });
+    const args = postFindMany.mock.calls.at(-1)![0];
+    expect(args.cursor).toEqual({ id: "b" });
+    expect(args.skip).toBe(1);
+    expect(next.posts.map((p: any) => p.id)).toEqual(["c"]);
+    expect(next.nextCursor).toBeUndefined();
   });
 });

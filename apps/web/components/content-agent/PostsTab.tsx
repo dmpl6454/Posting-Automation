@@ -24,6 +24,8 @@ import {
   Archive,
   ArchiveRestore,
   Trash2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { ConfirmDialog } from "~/components/ui/confirm-dialog";
 import { postDeleteSummary, deleteRequestToast } from "~/lib/platform-delete-view";
@@ -52,18 +54,32 @@ interface PostsTabProps {
 
 type SortOption = "newest" | "oldest" | "recently_updated";
 
+const PAGE_SIZE = 20;
+
 export function PostsTab({ onSwitchTab }: PostsTabProps) {
   const router = useRouter();
   const utils = trpc.useUtils();
   const [statusFilter, setStatusFilter] = useState<string | undefined>();
   const [showArchived, setShowArchived] = useState(false);
   const [sort, setSort] = useState<SortOption>("newest");
-  const { data, isLoading } = trpc.post.list.useQuery(
+  // Page navigation (2026-12-11): post.list is cursor-paged, so remember the
+  // cursor that opened each page we've visited. Index 0 = first page.
+  const [pageCursors, setPageCursors] = useState<(string | undefined)[]>([undefined]);
+  const page = pageCursors.length - 1;
+  const filterKey = `${statusFilter ?? ""}|${showArchived}|${sort}`;
+  const [pagedFor, setPagedFor] = useState(filterKey);
+  if (pagedFor !== filterKey) {
+    // A new filter or sort starts again at page 1.
+    setPagedFor(filterKey);
+    setPageCursors([undefined]);
+  }
+  const { data, isLoading, isFetching } = trpc.post.list.useQuery(
     {
       status: statusFilter as any,
-      limit: 20,
+      limit: PAGE_SIZE,
       archived: showArchived,
       sort,
+      cursor: pageCursors[page],
     },
     {
       // Poll while a delete-from-platform request is running (2026-11-05).
@@ -390,6 +406,40 @@ export function PostsTab({ onSwitchTab }: PostsTabProps) {
           })}
         </div>
       )}
+
+      {/* Pager (2026-12-11): only shown once there is more than one page. */}
+      {!isLoading && (page > 0 || data?.nextCursor) ? (
+        <div className="flex items-center justify-between pt-2" data-testid="posts-pager">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page === 0 || isFetching}
+            onClick={() => {
+              setSelected(new Set());
+              setPageCursors((c) => c.slice(0, -1));
+            }}
+          >
+            <ChevronLeft className="mr-1 h-4 w-4" /> Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page + 1}
+            {isFetching ? <Loader2 className="ml-2 inline h-3.5 w-3.5 animate-spin" /> : null}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!data?.nextCursor || isFetching}
+            onClick={() => {
+              const next = data?.nextCursor;
+              if (!next) return;
+              setSelected(new Set());
+              setPageCursors((c) => [...c, next]);
+            }}
+          >
+            Next <ChevronRight className="ml-1 h-4 w-4" />
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
