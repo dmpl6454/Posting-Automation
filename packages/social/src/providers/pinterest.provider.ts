@@ -49,12 +49,55 @@ export class PinterestProvider extends SocialProvider {
     const data: any = await res.json();
     if (!res.ok) throw new Error(`Pinterest token exchange failed: ${JSON.stringify(data)}`);
 
+    // A Pin must be created on a board. Pick (or create) one now and store it
+    // on the channel: the OAuth callback saves `metadata` into
+    // Channel.metadata, and the publish worker passes channel metadata to
+    // publishPost as payload.metadata.boardId.
+    const board = await this.pickBoard(data.access_token);
+
     return {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
       expiresAt: new Date(Date.now() + data.expires_in * 1000),
       scopes: data.scope?.split(","),
+      ...(board && { metadata: { boardId: board.id, boardName: board.name } }),
     };
+  }
+
+  /**
+   * The first board on the account, else a new "PostAutomation" board.
+   * Never throws: a failure here must not fail the whole connect. Without a
+   * board, publishPost refuses with a "reconnect" message instead.
+   */
+  async pickBoard(accessToken: string): Promise<{ id: string; name: string } | null> {
+    const headers = { Authorization: `Bearer ${accessToken}` };
+    try {
+      const res = await fetchT("https://api.pinterest.com/v5/boards?page_size=25", { headers });
+      const data: any = await res.json().catch(() => null);
+      const first = res.ok ? data?.items?.find((b: any) => b?.id) : undefined;
+      if (first) return { id: String(first.id), name: String(first.name ?? "") };
+      if (!res.ok) {
+        console.warn(`[Pinterest] board list failed (HTTP ${res.status})`);
+        return null;
+      }
+    } catch (err) {
+      console.warn("[Pinterest] board list failed:", (err as Error).message);
+      return null;
+    }
+
+    try {
+      const res = await fetchT("https://api.pinterest.com/v5/boards", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "PostAutomation", privacy: "PUBLIC" }),
+      });
+      const data: any = await res.json().catch(() => null);
+      if (res.ok && data?.id) return { id: String(data.id), name: String(data.name ?? "PostAutomation") };
+      console.warn(`[Pinterest] board create failed (HTTP ${res.status})`);
+    } catch (err) {
+      console.warn("[Pinterest] board create failed:", (err as Error).message);
+    }
+    return null;
   }
 
   async refreshAccessToken(refreshToken: string, config: OAuthConfig): Promise<OAuthTokens> {
@@ -83,7 +126,9 @@ export class PinterestProvider extends SocialProvider {
   async publishPost(tokens: OAuthTokens, payload: SocialPostPayload): Promise<SocialPostResult> {
     const boardId = payload.metadata?.boardId as string | undefined;
     if (!boardId) {
-      throw new Error("Pinterest requires a boardId in payload.metadata to create a pin");
+      throw new Error(
+        "No Pinterest board is linked to this channel. Reconnect Pinterest so a board can be selected."
+      );
     }
 
     const pinBody: Record<string, unknown> = {
