@@ -664,6 +664,10 @@ function getDefaultScopes(platform: string): string[] {
   const scopeMap: Record<string, string[]> = {
     TWITTER: ["tweet.read", "tweet.write", "media.write", "users.read", "offline.access"],
     LINKEDIN: ["openid", "profile", "w_member_social", "w_organization_social", "r_organization_social"],
+    // Pinterest: boards:read/boards:write let the connect pick (or create) the
+    // board Pins go to; pins:write publishes. Without these the OAuth URL asked
+    // for NO scopes and publishing could never work.
+    PINTEREST: ["user_accounts:read", "boards:read", "boards:write", "pins:read", "pins:write"],
     // `email` intentionally omitted: sign-in is via Google, and the FB/IG
     // providers never read the FB-provided email. Dropping it slims the Meta
     // App Review surface (one fewer permission to get Advanced Access for).
