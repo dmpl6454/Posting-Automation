@@ -86,6 +86,13 @@ import {
 import { WordPressArticlePreview } from "~/components/previews/wordpress-article-preview";
 import { ArticleTaxonomyPicker } from "~/components/content-agent/ArticleTaxonomyPicker";
 import { TikTokPostSettings, useTikTokCreators } from "~/components/content-agent/TikTokPostSettings";
+import { PinterestBoardPicker, usePinterestBoards } from "~/components/content-agent/PinterestBoardPicker";
+import {
+  type PinterestChoice,
+  buildPinterestPayload,
+  pinterestBlockReason,
+  sanitizeRestoredPinterest,
+} from "~/lib/pinterest-post";
 import {
   type TikTokDraft,
   tiktokBlockReason,
@@ -300,6 +307,8 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
   // creator allows different options). Never pruned on deselect —
   // buildTikTokPayload sends only still-selected channels.
   const [tiktokDrafts, setTiktokDrafts] = useState<Record<string, TikTokDraft>>({});
+  // Board per Pinterest channel. Never pruned on deselect; the payload is.
+  const [pinterestChoices, setPinterestChoices] = useState<Record<string, PinterestChoice>>({});
   // Length of the first attached video, from the SAME metadata probe as
   // videoAspect (no second media element). Null until measured.
   const [videoDurationSec, setVideoDurationSec] = useState<number | null>(null);
@@ -386,6 +395,8 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
     // comes back as "not chosen" and the gate asks again.
     const restoredTikTok = sanitizeRestoredTikTok(saved.draft.tiktok);
     if (Object.keys(restoredTikTok).length > 0) setTiktokDrafts(restoredTikTok);
+    const restoredPinterest = sanitizeRestoredPinterest(saved.draft.pinterest);
+    if (Object.keys(restoredPinterest).length > 0) setPinterestChoices(restoredPinterest);
     const restoredMentions = sanitizeRestoredMentions(saved.draft.storyMentions);
     if (restoredMentions.length > 0) setStoryMentions(restoredMentions);
     // Per-channel captions: re-validated (a malformed entry from an older build
@@ -493,6 +504,8 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
   // the drafts object (the OOM dep rule).
   const tiktokDraftsToPersist = pickTikTokDrafts(tiktokDrafts, selectedChannels);
   const tiktokDraftsSignature = JSON.stringify(tiktokDraftsToPersist);
+  const pinterestToPersist = buildPinterestPayload(pinterestChoices, selectedChannels)?.byChannel;
+  const pinterestSignature = JSON.stringify(pinterestToPersist ?? {});
   useEffect(() => {
     if (
       content.trim().length > 0 ||
@@ -526,6 +539,7 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
           // Only when a TikTok channel has settings — an older-build draft (key
           // absent) restores exactly as before.
           ...(Object.keys(tiktokDraftsToPersist).length > 0 ? { tiktok: tiktokDraftsToPersist } : {}),
+          ...(pinterestToPersist ? { pinterest: pinterestToPersist } : {}),
           mediaUrls: postMedia.map((m) => m.url),
           // Only losslessly-restorable items (library picks, AI images,
           // completed uploads) — blob-only tiles can't survive a remount.
@@ -546,7 +560,7 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
     // postMedia is read in the body but deliberately keyed via its persisted
     // signature — see the comment above draftMediaSignature. Same for mentions.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [content, selectedChannels, draftMediaSignature, postType, storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature]);
+  }, [content, selectedChannels, draftMediaSignature, postType, storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature, pinterestSignature]);
 
   useEffect(() => {
     if (initialContent) setContent(initialContent);
@@ -845,6 +859,7 @@ export function ComposeTab({ initialContent, initialImage, initialImageMediaId, 
       setArticleTagInput("");
       // TikTok choices are per post — the next one must be chosen again
       // (TikTok's guidelines forbid a carried-over default).
+      setPinterestChoices({});
       setTiktokDrafts({});
       removeTask(TASK_ID);
       onPostCreated?.();
@@ -1448,6 +1463,11 @@ ${content}`;
       return;
     }
 
+    if (pinterestBlock) {
+      toast({ title: "Pinterest post not ready", description: pinterestBlock, variant: "destructive" });
+      return;
+    }
+
     if (tiktokBlock) {
       toast({ title: "TikTok post not ready", description: tiktokBlock, variant: "destructive" });
       return;
@@ -1503,6 +1523,7 @@ ${content}`;
         // TikTok settings per channel (privacy, interactions, disclosure, AI
         // label). Omitted without a TikTok channel ⇒ the post is sent as before.
         ...tiktokPayload(),
+        ...pinterestPayload(),
         // Internal grouping label for Reports. Omitted when blank ⇒ the post is
         // written exactly as before.
         ...(campaignLabel.trim() && { campaignLabel: campaignLabel.trim() }),
@@ -1589,6 +1610,12 @@ ${content}`;
     if (isStoryMode || isArticleMode) return {};
     const tiktok = buildTikTokPayload(tiktokDrafts, selectedTikTokIds);
     return tiktok ? { tiktok } : {};
+  }
+
+  /** `{ pinterest: { byChannel } }`, or nothing (the server then uses the connected board). */
+  function pinterestPayload(): { pinterest?: NonNullable<ReturnType<typeof buildPinterestPayload>> } {
+    const pinterest = buildPinterestPayload(pinterestChoices, selectedPinterestChannels.map((ch) => ch.id));
+    return pinterest ? { pinterest } : {};
   }
 
   const selectedPlatforms: string[] = channels
@@ -1701,6 +1728,23 @@ ${content}`;
         )
       : [];
   const selectedTikTokIds = selectedTikTokChannels.map((ch) => ch.id);
+  // Pinterest (2026-12-17): every Pin needs a board, and exactly one image.
+  const selectedPinterestChannels: Array<{ id: string; name: string; avatar?: string | null }> =
+    !isStoryMode && !isArticleMode
+      ? ((channels as any[] | undefined) ?? []).filter(
+          (ch) => ch.platform === "PINTEREST" && selectedChannels.includes(ch.id)
+        )
+      : [];
+  const { boards: pinterestBoards, retry: retryPinterestBoards } = usePinterestBoards(
+    selectedPinterestChannels.map((ch) => ch.id)
+  );
+  const pinterestBlock = pinterestBlockReason({
+    selected: selectedPinterestChannels,
+    choices: pinterestChoices,
+    boards: pinterestBoards,
+    mediaCount: postMedia.length,
+    videoCount: postMedia.filter((m) => isVideoMediaItem(m)).length,
+  });
   // Selected channels the AI "unique caption per channel" fan-out can write
   // for — never TikTok (the user must have seen the exact text TikTok gets).
   const aiCaptionChannelCount = selectedNonTikTokCount(selectedChannels, selectedTikTokIds);
@@ -2886,6 +2930,16 @@ ${content}`;
             </Card>
           ) : null}
 
+          {selectedPinterestChannels.length > 0 && (
+            <PinterestBoardPicker
+              channels={selectedPinterestChannels.map((ch) => ({ id: ch.id, name: ch.name, avatar: ch.avatar ?? null }))}
+              boards={pinterestBoards}
+              choices={pinterestChoices}
+              onChange={(channelId, next) => setPinterestChoices((prev) => ({ ...prev, [channelId]: next }))}
+              onRetry={retryPinterestBoards}
+            />
+          )}
+
           {/* TikTok — per-channel posting settings (TikTok's Content Sharing
               Guidelines). Post mode only, and only with a TikTok channel. */}
           {!isStoryMode && !isArticleMode && selectedTikTokChannels.length > 0 && (
@@ -3266,6 +3320,7 @@ ${content}`;
                     // does not publish without them (the server refuses a TikTok
                     // target with no settings).
                     ...tiktokPayload(),
+                    ...pinterestPayload(),
                     ...(campaignLabel.trim() && { campaignLabel: campaignLabel.trim() }),
                     // A saved draft burns its per-channel variants now too, so scheduling it
                     // later needs no further wait.
@@ -3330,9 +3385,9 @@ ${content}`;
               className="w-full sm:w-auto"
               onClick={() => handleSubmit(false)}
               disabled={
-                needsSharedCaption || selectedChannels.length === 0 || createPost.isPending || isUploading || !!youtubeBlockReason || !!storyBlock || !!articleBlock || !!tiktokBlock
+                needsSharedCaption || selectedChannels.length === 0 || createPost.isPending || isUploading || !!youtubeBlockReason || !!storyBlock || !!articleBlock || !!tiktokBlock || !!pinterestBlock
               }
-              title={youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock ?? undefined}
+              title={youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock ?? pinterestBlock ?? undefined}
             >
               <Clock className="mr-2 h-4 w-4" />
               {isStoryMode ? "Schedule story" : isArticleMode ? "Schedule article" : "Schedule"}
@@ -3340,8 +3395,8 @@ ${content}`;
             <Button
               className="w-full sm:w-auto"
               onClick={() => handleSubmit(true)}
-              disabled={needsSharedCaption || selectedChannels.length === 0 || createPost.isPending || isUploading || !!youtubeBlockReason || !!storyBlock || !!articleBlock || !!tiktokBlock}
-              title={youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock ?? undefined}
+              disabled={needsSharedCaption || selectedChannels.length === 0 || createPost.isPending || isUploading || !!youtubeBlockReason || !!storyBlock || !!articleBlock || !!tiktokBlock || !!pinterestBlock}
+              title={youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock ?? pinterestBlock ?? undefined}
             >
               {(createPost.isPending || isUploading) ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -3357,9 +3412,9 @@ ${content}`;
               would nag about a caption the user has not started writing. A touch
               device never shows a `title` tooltip, so a disabled button needs a
               visible reason or it reads as broken. */}
-          {(youtubeBlockReason || storyBlock || (articleBlock && (article.title.trim() || selectedChannels.length > 0)) || (captionBlock && selectedChannels.length > 0) || tiktokBlock) && (
+          {(youtubeBlockReason || storyBlock || (articleBlock && (article.title.trim() || selectedChannels.length > 0)) || (captionBlock && selectedChannels.length > 0) || tiktokBlock || pinterestBlock) && (
             <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-300">
-              {youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock}
+              {youtubeBlockReason ?? storyBlock ?? articleBlock ?? captionBlock ?? tiktokBlock ?? pinterestBlock}
               {tiktokDraftLine && (
                 <p className="mt-1" data-testid="tiktok-draft-block">
                   {tiktokDraftLine}

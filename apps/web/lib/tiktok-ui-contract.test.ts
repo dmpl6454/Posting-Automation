@@ -106,9 +106,9 @@ describe("one predicate gates submit, both buttons and the banner", () => {
     expect(compose).toMatch(/const tiktokBlock =\s*selectedTikTokIds\.length > 0\s*\?\s*tiktokBlockReason\(\{/);
     expect(compose).toMatch(/if \(tiktokBlock\) \{\s*toast\(\{ title: "TikTok post not ready"/);
     expect(compose.match(/\|\| !!tiktokBlock/g) ?? []).toHaveLength(2);
-    expect(compose.match(/captionBlock \?\? tiktokBlock \?\? undefined/g) ?? []).toHaveLength(2);
-    expect(compose).toMatch(/\|\| tiktokBlock\) && \(/);
-    expect(compose).toMatch(/\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock\}/);
+    expect(compose.match(/captionBlock \?\? tiktokBlock \?\? pinterestBlock \?\? undefined/g) ?? []).toHaveLength(2);
+    expect(compose).toMatch(/\|\| tiktokBlock \|\| pinterestBlock\) && \(/);
+    expect(compose).toMatch(/\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock \?\? pinterestBlock\}/);
   });
   it("the duration comes from the SAME probe element as the aspect ratio (no second media element)", () => {
     expect(compose.match(/document\.createElement\("video"\)/g) ?? []).toHaveLength(1);
@@ -216,7 +216,7 @@ describe("Save as Draft (2026-10-28 review)", () => {
       /const tiktokDraftLine = tiktokDraftNotice\(\s*youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock,\s*tiktokDraftBlock\s*\);/
     );
     expect(compose).toMatch(
-      /\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock\}\s*\{tiktokDraftLine && \(\s*<p className="mt-1" data-testid="tiktok-draft-block">/
+      /\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock \?\? pinterestBlock\}\s*\{tiktokDraftLine && \(\s*<p className="mt-1" data-testid="tiktok-draft-block">/
     );
   });
 });

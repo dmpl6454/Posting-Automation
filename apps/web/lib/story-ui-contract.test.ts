@@ -40,7 +40,7 @@ describe("Story mode is one derived flag, not scattered conditions", () => {
     // on both buttons. storyBlock still precedes it, so a story's reason wins.
     // 2026-10-28: `?? tiktokBlock` appended after captionBlock; storyBlock still wins.
     expect(
-      compose.match(/youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock \?\? undefined/g) ?? []
+      compose.match(/youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock \?\? pinterestBlock \?\? undefined/g) ?? []
     ).toHaveLength(2);
   });
 });
@@ -151,7 +151,7 @@ describe("mentions", () => {
     // ("never key on an array/object identity") holds without a signature.
     // 2026-10-28: tiktokDraftsSignature joined it — a JSON string, same rule.
     expect(compose).toMatch(
-      /\[content, selectedChannels, draftMediaSignature, postType, storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature\]/
+      /\[content, selectedChannels, draftMediaSignature, postType, storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature, pinterestSignature\]/
     );
   });
 });
@@ -224,9 +224,9 @@ describe("diff-review fixes", () => {
     // a channel so an untouched composer does not nag.
     // 2026-10-28: the TikTok reason joins the same banner (appended last).
     expect(compose).toMatch(
-      /\{\(youtubeBlockReason \|\| storyBlock \|\| \(articleBlock && [\s\S]*?\)\) \|\| \(captionBlock && selectedChannels\.length > 0\) \|\| tiktokBlock\) && \(/
+      /\{\(youtubeBlockReason \|\| storyBlock \|\| \(articleBlock && [\s\S]*?\)\) \|\| \(captionBlock && selectedChannels\.length > 0\) \|\| tiktokBlock \|\| pinterestBlock\) && \(/
     );
-    expect(compose).toMatch(/\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock\}/);
+    expect(compose).toMatch(/\{youtubeBlockReason \?\? storyBlock \?\? articleBlock \?\? captionBlock \?\? tiktokBlock \?\? pinterestBlock\}/);
   });
 });
 

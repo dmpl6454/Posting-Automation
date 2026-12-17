@@ -39,6 +39,7 @@ import { uploadRouter } from "./routers/upload.router";
 import { commentRouter } from "./routers/comment.router";
 import { messageRouter } from "./routers/message.router";
 import { tiktokRouter } from "./routers/tiktok.router";
+import { pinterestRouter } from "./routers/pinterest.router";
 
 export const appRouter = createRouter({
   user: userRouter,
@@ -81,6 +82,7 @@ export const appRouter = createRouter({
   comment: commentRouter,
   message: messageRouter,
   tiktok: tiktokRouter,
+  pinterest: pinterestRouter,
 });
 
 export type AppRouter = typeof appRouter;
