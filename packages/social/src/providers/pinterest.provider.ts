@@ -10,6 +10,13 @@ import type {
   PlatformConstraints,
 } from "../abstract/social.types";
 import { fetchT } from "../utils/fetch-timeout";
+import { PublishRefusedError } from "../utils/publish-refused";
+import {
+  isPinterestPersonalAccountError,
+  PINTEREST_NO_BOARD_MESSAGE,
+  PINTEREST_ONE_IMAGE_MESSAGE,
+  PINTEREST_PERSONAL_ACCOUNT_MESSAGE,
+} from "../utils/pinterest-boards";
 
 export class PinterestProvider extends SocialProvider {
   readonly platform: SocialPlatform = "PINTEREST";
@@ -77,7 +84,7 @@ export class PinterestProvider extends SocialProvider {
       const first = res.ok ? data?.items?.find((b: any) => b?.id) : undefined;
       if (first) return { id: String(first.id), name: String(first.name ?? "") };
       if (!res.ok) {
-        console.warn(`[Pinterest] board list failed (HTTP ${res.status})`);
+        console.warn(`[Pinterest] board list failed (HTTP ${res.status}, code ${data?.code ?? "-"})`);
         return null;
       }
     } catch (err) {
@@ -126,9 +133,16 @@ export class PinterestProvider extends SocialProvider {
   async publishPost(tokens: OAuthTokens, payload: SocialPostPayload): Promise<SocialPostResult> {
     const boardId = payload.metadata?.boardId as string | undefined;
     if (!boardId) {
-      throw new Error(
-        "No Pinterest board is linked to this channel. Reconnect Pinterest so a board can be selected."
-      );
+      throw new PublishRefusedError(PINTEREST_NO_BOARD_MESSAGE, { reason: "rejected", platform: "PINTEREST" });
+    }
+    // Only image Pins are built here (a video needs Pinterest's separate media
+    // upload); sending a video as image_url fails with an opaque 400.
+    if (
+      payload.mediaUrls?.length !== 1 ||
+      payload.mediaTypes?.[0]?.startsWith("video/") ||
+      /\.(mp4|mov|m4v|webm)(\?|$)/i.test(payload.mediaUrls[0] ?? "")
+    ) {
+      throw new PublishRefusedError(PINTEREST_ONE_IMAGE_MESSAGE, { reason: "rejected", platform: "PINTEREST" });
     }
 
     const pinBody: Record<string, unknown> = {
@@ -157,7 +171,12 @@ export class PinterestProvider extends SocialProvider {
     });
 
     const data: any = await res.json();
-    if (!res.ok) throw new Error(`Pinterest pin creation failed: ${JSON.stringify(data)}`);
+    if (!res.ok) {
+      if (isPinterestPersonalAccountError(data)) {
+        throw new PublishRefusedError(PINTEREST_PERSONAL_ACCOUNT_MESSAGE, { reason: "rejected", platform: "PINTEREST" });
+      }
+      throw new Error(`Pinterest pin creation failed: ${JSON.stringify(data)}`);
+    }
 
     return {
       platformPostId: data.id,

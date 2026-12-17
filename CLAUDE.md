@@ -4394,3 +4394,16 @@ or an active **7-day trial**. Only this gate turns on: post/AI/channel limits st
   once when enabling (8 Free workspaces with non-Meta channels on 2026-12-03). Channels and history
   are never removed; only new connects and publishes stop.
 - ⚠️ Stripe on prod has only `STRIPE_STARTER_PRICE_ID` — Starter is the only purchasable plan.
+
+## 📌 Pinterest: board per post (2026-12-17)
+
+- Every Pin needs a board. Connect stores a default (`Channel.metadata.boardId`, PR #285); Compose's
+  picker ([PinterestBoardPicker.tsx](apps/web/components/content-agent/PinterestBoardPicker.tsx)) overrides it
+  per post in `Post.metadata.pinterestByChannel`, written ONLY by post.create's `pinterest` input. In the
+  worker the override is spread AFTER `channelMetadata`, or the default would always win.
+- 🔴 **Personal accounts connect but cannot post.** Live-probed: `user_account` 200 (`account_type: PINNER`),
+  `/boards` and `/pins` 403 **code 6410 "does not have access to read pinner data"**. Pinterest applies this to
+  apps registered on/after 2026-09-14. It is not a scope or token fault; the remedy is a Pinterest BUSINESS
+  account (inferred from the docs' "non-business users", not yet verified live).
+- Trial access: Pins are created but **visible only to their creator** until Pinterest grants Standard access.
+- Exactly one image. Video Pins need Pinterest's separate media upload and are refused up front.

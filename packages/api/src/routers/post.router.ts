@@ -60,6 +60,7 @@ import {
   findOverlongTikTokCaption,
   tiktokCaptionTooLongMessage,
 } from "../lib/tiktok-post";
+import { pinterestInputSchema, buildPinterestByChannel } from "../lib/pinterest-post";
 
 /**
  * The state a KEPT target carries when post.update replaces a post's channels
@@ -305,6 +306,9 @@ export const postRouter = createRouter({
         // targets only. Required for every TikTok channel to SCHEDULE (TikTok's
         // guidelines forbid a default); a draft may be saved without it.
         tiktok: tiktokInputSchema.optional(),
+        // The board chosen per Pinterest channel (2026-12-17), stored as
+        // `metadata.pinterestByChannel`. Omitted ⇒ the board picked at connect.
+        pinterest: pinterestInputSchema.optional(),
         metadata: z.object({
           title: z.string().optional(),
           tags: z.array(z.string()).optional(),
@@ -500,6 +504,7 @@ export const postRouter = createRouter({
       // channels this post targets. Runs AFTER the ownership check (a foreign id
       // is never named back). Scheduling requires them for every TikTok channel
       // plus exactly one video; a draft may be saved without either.
+      const pinterestByChannel = buildPinterestByChannel(input.pinterest, ownedChannels);
       const tiktokByChannel = buildTikTokByChannel(input.tiktok, ownedChannels);
       if (hasTikTokChannel(ownedChannels)) {
         const tiktokError = validateTikTokPost({
@@ -676,6 +681,9 @@ export const postRouter = createRouter({
               // for EVERY TikTok target — must never reach the provider.
               tiktokByChannel: _rawTikTokByChannel,
               tiktok: _rawTikTok,
+              // Board choices come ONLY from the `pinterest` input.
+              pinterestByChannel: _rawPinterestByChannel,
+              boardId: _rawBoardId,
               privacyLevel: _rawPrivacyLevel,
               // The TikTok publish checkpoint, the creator's @handle and the
               // probed video length are written only by the worker. A forged
@@ -690,6 +698,7 @@ export const postRouter = createRouter({
             // from the channel row — see client-post-metadata.ts.
             const out: Record<string, unknown> = stripChannelRoutingKeys(rest);
             if (tiktokByChannel) out.tiktokByChannel = tiktokByChannel;
+            if (pinterestByChannel) out.pinterestByChannel = pinterestByChannel;
             if (videoThumbnail) out.videoThumbnail = videoThumbnail;
             if (isStory) out.instagramStory = { mentions: storyMentions };
             if (postUserTags.length > 0) out.instagramUserTags = { usernames: postUserTags };

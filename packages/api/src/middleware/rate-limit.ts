@@ -197,3 +197,6 @@ export const messageSendRateLimiter = createRateLimiter({ windowMs: 60_000, max:
  */
 export const tiktokCreatorInfoRateLimiter = createRateLimiter({ windowMs: 60_000, max: 200 });
 export const tiktokCreatorInfoAccountLimiter = createRateLimiter({ windowMs: 60_000, max: 15 });
+
+/** Pinterest board lists for Compose (2026-12-17): one call per selected Pinterest channel. */
+export const pinterestBoardsRateLimiter = createRateLimiter({ windowMs: 60_000, max: 60 });

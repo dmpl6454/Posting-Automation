@@ -57,6 +57,8 @@ export interface ActiveTask {
      * earlier build's draft, which restores unchanged.
      */
     tiktok?: unknown;
+    /** Pinterest board per channel; re-validated by sanitizeRestoredPinterest. */
+    pinterest?: unknown;
   };
   createdAt: number;
 }

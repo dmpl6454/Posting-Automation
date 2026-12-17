@@ -51,7 +51,7 @@ describe("ComposeTab wiring (source-level contract)", () => {
     expect(src).toMatch(/const captionOverridesSignature = customCaptions \? JSON\.stringify\(captionOverrides\) : ""/);
     // 2026-09-21: campaignLabel appended (a plain string — no identity churn).
     // 2026-10-28: tiktokDraftsSignature appended (a JSON string — still no identity churn).
-    expect(src).toMatch(/storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature\]\);/);
+    expect(src).toMatch(/storyMentionsSignature, captionOverridesSignature, campaignLabel, articleSignature, tiktokDraftsSignature, pinterestSignature\]\);/);
   });
 
   it("re-validates a restored draft's map and turns the editor on so it is visible", () => {

@@ -78,6 +78,6 @@ describe("Pinterest connect picks a board", () => {
   it("asks for a reconnect when no board is stored", async () => {
     await expect(
       new PinterestProvider().publishPost({ accessToken: "tok" }, { content: "x", mediaUrls: [] } as any)
-    ).rejects.toThrow(/Reconnect Pinterest/);
+    ).rejects.toThrow(/reconnect Pinterest/i);
   });
 });

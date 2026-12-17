@@ -27,6 +27,7 @@ import { firstCommentJobId } from "@postautomation/social";
 import { planOptimizeGate, choosePublishUrl, isCurrentRendition } from "../lib/media-optimize";
 import { buildSnapshotMetadata } from "../lib/snapshot-metadata";
 import { tiktokProviderMetadata, tiktokInheritedMetadata } from "../lib/tiktok-publish-metadata";
+import { readPinterestBoardForChannel } from "@postautomation/social/src/utils/pinterest-boards";
 
 /**
  * How far back a PRE-FLIGHT reconciliation looks when a retry is about to
@@ -790,6 +791,9 @@ export function createPostPublishWorker() {
           ? { snapProfileId: channel.platformId, ...(channel.username ? { channelUsername: channel.username } : {}) }
           : {}),
         ...channelMetadata, // pageId/igUserId/logo_path MUST win — kept last
+        // Pinterest (2026-12-17): the board chosen for THIS post beats the one
+        // picked at connect (channelMetadata.boardId), so it goes after it.
+        ...(platform === "PINTEREST" ? readPinterestBoardForChannel(postTarget.post.metadata, channel.id) ?? {} : {}),
       };
 
       /**
