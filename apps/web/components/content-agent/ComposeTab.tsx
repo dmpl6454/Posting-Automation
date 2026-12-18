@@ -1735,7 +1735,7 @@ ${content}`;
           (ch) => ch.platform === "PINTEREST" && selectedChannels.includes(ch.id)
         )
       : [];
-  const { boards: pinterestBoards, retry: retryPinterestBoards } = usePinterestBoards(
+  const { boards: pinterestBoards, retry: retryPinterestBoards, addBoard: addPinterestBoard } = usePinterestBoards(
     selectedPinterestChannels.map((ch) => ch.id)
   );
   const pinterestBlock = pinterestBlockReason({
@@ -2937,6 +2937,7 @@ ${content}`;
               choices={pinterestChoices}
               onChange={(channelId, next) => setPinterestChoices((prev) => ({ ...prev, [channelId]: next }))}
               onRetry={retryPinterestBoards}
+              onCreated={addPinterestBoard}
             />
           )}
 

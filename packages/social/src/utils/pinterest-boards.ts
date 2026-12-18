@@ -91,3 +91,38 @@ export async function listPinterestBoards(accessToken: string): Promise<Pinteres
   }
   return { kind: "ok", boards, truncated: true };
 }
+
+export type PinterestBoardCreateResult =
+  | { kind: "ok"; board: PinterestBoard }
+  | { kind: "personal_account" }
+  | { kind: "reconnect" }
+  | { kind: "unreachable" };
+
+/**
+ * Create a public board (2026-12-18). Needed on Trial access: the app talks to
+ * the API sandbox, whose boards are separate from the ones on pinterest.com,
+ * so a fresh sandbox account has none. Never throws and never returns
+ * Pinterest's own text.
+ */
+export async function createPinterestBoard(accessToken: string, name: string): Promise<PinterestBoardCreateResult> {
+  let res: Response;
+  let body: any;
+  try {
+    res = await fetch(`${pinterestApiBase()}/v5/boards`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name, privacy: "PUBLIC" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    body = await res.json().catch(() => null);
+  } catch {
+    return { kind: "unreachable" };
+  }
+  if (!res.ok) {
+    if (isPinterestPersonalAccountError(body)) return { kind: "personal_account" };
+    console.warn(`[Pinterest] board create failed (HTTP ${res.status}, code ${body?.code ?? "-"})`);
+    return { kind: res.status === 401 ? "reconnect" : "unreachable" };
+  }
+  if (!body?.id || !PINTEREST_BOARD_ID_RE.test(String(body.id))) return { kind: "unreachable" };
+  return { kind: "ok", board: { id: String(body.id), name: String(body.name ?? name), secret: body.privacy === "SECRET" } };
+}

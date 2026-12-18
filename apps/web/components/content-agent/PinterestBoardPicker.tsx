@@ -1,10 +1,13 @@
 "use client";
 
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, Loader2, Plus, RefreshCw } from "lucide-react";
 import { trpc } from "~/lib/trpc/client";
 import { humanizeError } from "~/lib/errors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { toast } from "~/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { ChannelAvatar } from "~/components/channel-avatar";
 import { effectiveBoardId, type PinterestBoardsState, type PinterestChoice } from "~/lib/pinterest-post";
@@ -14,18 +17,28 @@ export function usePinterestBoards(channelIds: string[]) {
   const results = trpc.useQueries((t) =>
     channelIds.map((channelId) => t.pinterest.boards({ channelId }, { staleTime: 60_000, retry: false }))
   );
+  // Boards created here. The sandbox list can lag behind a create, so they are
+  // merged in until Pinterest lists them itself.
+  const [created, setCreated] = useState<Record<string, PinterestBoardsState["boards"]>>({});
   const boards: Record<string, PinterestBoardsState> = {};
   channelIds.forEach((id, i) => {
     const q = results[i];
+    const listed = q?.data?.boards ?? [];
+    const extra = (created[id] ?? []).filter((b) => !listed.some((x) => x.id === b.id));
     boards[id] = {
       status: q?.data ? "ready" : q?.error ? "error" : "loading",
-      boards: q?.data?.boards ?? [],
+      boards: [...listed, ...extra],
       truncated: q?.data?.truncated ?? false,
       defaultBoardId: q?.data?.defaultBoardId ?? null,
       error: q?.error ? humanizeError(q.error, "Couldn't load boards. Try again.") : null,
     };
   });
-  return { boards, retry: (id: string) => void results[channelIds.indexOf(id)]?.refetch() };
+  return {
+    boards,
+    retry: (id: string) => void results[channelIds.indexOf(id)]?.refetch(),
+    addBoard: (id: string, board: PinterestBoardsState["boards"][number]) =>
+      setCreated((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), board] })),
+  };
 }
 
 export function PinterestBoardPicker({
@@ -34,12 +47,14 @@ export function PinterestBoardPicker({
   choices,
   onChange,
   onRetry,
+  onCreated,
 }: {
   channels: Array<{ id: string; name: string; avatar?: string | null }>;
   boards: Record<string, PinterestBoardsState>;
   choices: Record<string, PinterestChoice>;
   onChange: (channelId: string, next: PinterestChoice) => void;
   onRetry: (channelId: string) => void;
+  onCreated: (channelId: string, board: PinterestBoardsState["boards"][number]) => void;
 }) {
   return (
     <Card data-testid="pinterest-board-picker">
@@ -69,12 +84,14 @@ export function PinterestBoardPicker({
                   </Button>
                 </div>
               ) : s.boards.length === 0 ? (
-                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <span className="min-w-0 flex-1">This account has no boards. Create one on Pinterest, then reload.</span>
-                  <Button type="button" variant="outline" size="sm" onClick={() => onRetry(ch.id)}>
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" /> Reload
-                  </Button>
-                </div>
+                <CreateBoard
+                  channelId={ch.id}
+                  onRetry={() => onRetry(ch.id)}
+                  onCreated={(board) => {
+                    onCreated(ch.id, board);
+                    onChange(ch.id, { boardId: board.id, boardName: board.name.slice(0, 200) });
+                  }}
+                />
               ) : (
                 <>
                   <Select
@@ -106,5 +123,53 @@ export function PinterestBoardPicker({
         })}
       </CardContent>
     </Card>
+  );
+}
+
+/** Empty board list: create one here (on Trial access the app uses Pinterest's sandbox, which has its own boards). */
+function CreateBoard({
+  channelId,
+  onRetry,
+  onCreated,
+}: {
+  channelId: string;
+  onRetry: () => void;
+  onCreated: (board: PinterestBoardsState["boards"][number]) => void;
+}) {
+  const [name, setName] = useState("PostAutomation");
+  const create = trpc.pinterest.createBoard.useMutation({
+    onSuccess: ({ board }) => {
+      onCreated(board);
+      toast({ title: `Board "${board.name}" created` });
+    },
+    onError: (err) =>
+      toast({ title: humanizeError(err, "Couldn't create the board. Try again."), variant: "destructive" }),
+  });
+  const trimmed = name.trim();
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-muted-foreground">No boards found for this account. Create one to save the Pin to.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={name}
+          maxLength={50}
+          onChange={(e) => setName(e.target.value)}
+          aria-label="New board name"
+          className="h-9 min-w-0 flex-1"
+        />
+        <Button
+          type="button"
+          size="sm"
+          disabled={!trimmed || create.isPending}
+          onClick={() => create.mutate({ channelId, name: trimmed })}
+        >
+          {create.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}
+          Create board
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <RefreshCw className="mr-1 h-3.5 w-3.5" /> Reload
+        </Button>
+      </div>
+    </div>
   );
 }
