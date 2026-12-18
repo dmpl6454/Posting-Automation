@@ -31,7 +31,7 @@ describe("Pinterest connect picks a board", () => {
     const tokens = await new PinterestProvider().exchangeCodeForTokens("code", config);
     expect(tokens.accessToken).toBe("tok");
     expect(tokens.metadata).toEqual({ boardId: "b1", boardName: "Recipes" });
-    expect(calls.some((c) => c.startsWith("POST https://api.pinterest.com/v5/boards"))).toBe(false);
+    expect(calls.some((c) => c.startsWith("POST https://api-sandbox.pinterest.com/v5/boards"))).toBe(false);
   });
 
   it("creates a PostAutomation board when the account has none", async () => {

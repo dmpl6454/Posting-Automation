@@ -17,6 +17,7 @@ import {
   PINTEREST_ONE_IMAGE_MESSAGE,
   PINTEREST_PERSONAL_ACCOUNT_MESSAGE,
 } from "../utils/pinterest-boards";
+import { pinterestApiBase } from "../utils/pinterest-api";
 
 export class PinterestProvider extends SocialProvider {
   readonly platform: SocialPlatform = "PINTEREST";
@@ -40,7 +41,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async exchangeCodeForTokens(code: string, config: OAuthConfig): Promise<OAuthTokens> {
-    const res = await fetchT("https://api.pinterest.com/v5/oauth/token", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/oauth/token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -79,7 +80,7 @@ export class PinterestProvider extends SocialProvider {
   async pickBoard(accessToken: string): Promise<{ id: string; name: string } | null> {
     const headers = { Authorization: `Bearer ${accessToken}` };
     try {
-      const res = await fetchT("https://api.pinterest.com/v5/boards?page_size=25", { headers });
+      const res = await fetchT(`${pinterestApiBase()}/v5/boards?page_size=25`, { headers });
       const data: any = await res.json().catch(() => null);
       const first = res.ok ? data?.items?.find((b: any) => b?.id) : undefined;
       if (first) return { id: String(first.id), name: String(first.name ?? "") };
@@ -93,7 +94,7 @@ export class PinterestProvider extends SocialProvider {
     }
 
     try {
-      const res = await fetchT("https://api.pinterest.com/v5/boards", {
+      const res = await fetchT(`${pinterestApiBase()}/v5/boards`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ name: "PostAutomation", privacy: "PUBLIC" }),
@@ -108,7 +109,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async refreshAccessToken(refreshToken: string, config: OAuthConfig): Promise<OAuthTokens> {
-    const res = await fetchT("https://api.pinterest.com/v5/oauth/token", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/oauth/token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -161,7 +162,7 @@ export class PinterestProvider extends SocialProvider {
       };
     }
 
-    const res = await fetch("https://api.pinterest.com/v5/pins", {
+    const res = await fetch(`${pinterestApiBase()}/v5/pins`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${tokens.accessToken}`,
@@ -187,7 +188,7 @@ export class PinterestProvider extends SocialProvider {
 
   async deletePost(tokens: OAuthTokens, platformPostId: string): Promise<void> {
     const res = await fetch(
-      `https://api.pinterest.com/v5/pins/${platformPostId}`,
+      `${pinterestApiBase()}/v5/pins/${platformPostId}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${tokens.accessToken}` },
@@ -200,7 +201,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async getProfile(tokens: OAuthTokens): Promise<SocialProfile> {
-    const res = await fetchT("https://api.pinterest.com/v5/user_account", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/user_account`, {
       headers: { Authorization: `Bearer ${tokens.accessToken}` },
     });
 
@@ -217,7 +218,7 @@ export class PinterestProvider extends SocialProvider {
 
   async getPostAnalytics(tokens: OAuthTokens, platformPostId: string): Promise<SocialAnalytics | null> {
     const res = await fetch(
-      `https://api.pinterest.com/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(30)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
+      `${pinterestApiBase()}/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(30)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
       { headers: { Authorization: `Bearer ${tokens.accessToken}` } }
     );
 
