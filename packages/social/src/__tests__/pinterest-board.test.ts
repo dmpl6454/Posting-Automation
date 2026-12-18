@@ -40,14 +40,14 @@ describe("Pinterest connect picks a board", () => {
       if (url.includes("/oauth/token")) return json(200, tokenBody);
       if (url.includes("/v5/boards") && init?.method === "POST") {
         created = JSON.parse(String(init.body));
-        return json(201, { id: "new1", name: "PostAutomation" });
+        return json(201, { id: "9001", name: "PostAutomation" });
       }
       if (url.includes("/v5/boards")) return json(200, { items: [] });
       throw new Error("unexpected " + url);
     }));
     const tokens = await new PinterestProvider().exchangeCodeForTokens("code", config);
     expect(created).toEqual({ name: "PostAutomation", privacy: "PUBLIC" });
-    expect(tokens.metadata).toEqual({ boardId: "new1", boardName: "PostAutomation" });
+    expect(tokens.metadata).toEqual({ boardId: "9001", boardName: "PostAutomation" });
   });
 
   it("does not fail the connect when boards cannot be read", async () => {

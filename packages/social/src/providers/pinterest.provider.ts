@@ -13,6 +13,7 @@ import { fetchT } from "../utils/fetch-timeout";
 import { PublishRefusedError } from "../utils/publish-refused";
 import { AmbiguousPublishError, isIndeterminatePublishError } from "../utils/ambiguous-publish";
 import {
+  createPinterestBoard,
   isPinterestPersonalAccountError,
   listPinterestBoards,
   PINTEREST_NO_BOARD_MESSAGE,
@@ -90,18 +91,8 @@ export class PinterestProvider extends SocialProvider {
     if (listed.kind === "personal_account" || listed.kind === "reconnect") return null;
     // Empty account, or the list was unreachable: try creating one.
 
-    try {
-      const res = await fetchT(`${pinterestApiBase()}/v5/boards`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ name: "PostAutomation", privacy: "PUBLIC" }),
-      });
-      const data: any = await res.json().catch(() => null);
-      if (res.ok && data?.id) return { id: String(data.id), name: String(data.name ?? "PostAutomation") };
-      console.warn(`[Pinterest] board create failed (HTTP ${res.status})`);
-    } catch (err) {
-      console.warn("[Pinterest] board create failed:", (err as Error).message);
-    }
+    const created = await createPinterestBoard(accessToken, "PostAutomation");
+    if (created.kind === "ok") return { id: created.board.id, name: created.board.name };
     return null;
   }
 
