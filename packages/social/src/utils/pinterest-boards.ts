@@ -1,3 +1,5 @@
+import { pinterestApiBase } from "./pinterest-api";
+
 /**
  * Pinterest boards (2026-12-17). Every Pin needs a board, so the board is
  * chosen per post in Compose; without a choice the Pin goes to the board picked
@@ -64,7 +66,7 @@ export async function listPinterestBoards(accessToken: string): Promise<Pinteres
     let res: Response;
     let body: any;
     try {
-      res = await fetch(`https://api.pinterest.com/v5/boards?${params}`, {
+      res = await fetch(`${pinterestApiBase()}/v5/boards?${params}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         signal: AbortSignal.timeout(15_000),
       });

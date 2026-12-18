@@ -11,12 +11,15 @@ import type {
 } from "../abstract/social.types";
 import { fetchT } from "../utils/fetch-timeout";
 import { PublishRefusedError } from "../utils/publish-refused";
+import { AmbiguousPublishError, isIndeterminatePublishError } from "../utils/ambiguous-publish";
 import {
   isPinterestPersonalAccountError,
+  listPinterestBoards,
   PINTEREST_NO_BOARD_MESSAGE,
   PINTEREST_ONE_IMAGE_MESSAGE,
   PINTEREST_PERSONAL_ACCOUNT_MESSAGE,
 } from "../utils/pinterest-boards";
+import { pinterestApiBase } from "../utils/pinterest-api";
 
 export class PinterestProvider extends SocialProvider {
   readonly platform: SocialPlatform = "PINTEREST";
@@ -40,7 +43,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async exchangeCodeForTokens(code: string, config: OAuthConfig): Promise<OAuthTokens> {
-    const res = await fetchT("https://api.pinterest.com/v5/oauth/token", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/oauth/token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -77,25 +80,20 @@ export class PinterestProvider extends SocialProvider {
    * board, publishPost refuses with a "reconnect" message instead.
    */
   async pickBoard(accessToken: string): Promise<{ id: string; name: string } | null> {
-    const headers = { Authorization: `Bearer ${accessToken}` };
-    try {
-      const res = await fetchT("https://api.pinterest.com/v5/boards?page_size=25", { headers });
-      const data: any = await res.json().catch(() => null);
-      const first = res.ok ? data?.items?.find((b: any) => b?.id) : undefined;
-      if (first) return { id: String(first.id), name: String(first.name ?? "") };
-      if (!res.ok) {
-        console.warn(`[Pinterest] board list failed (HTTP ${res.status}, code ${data?.code ?? "-"})`);
-        return null;
-      }
-    } catch (err) {
-      console.warn("[Pinterest] board list failed:", (err as Error).message);
-      return null;
+    // Same paged lister Compose uses (follows the bookmark — the sandbox can
+    // return an empty first page with a bookmark even when boards exist).
+    const listed = await listPinterestBoards(accessToken);
+    if (listed.kind === "ok" && listed.boards[0]) {
+      return { id: listed.boards[0].id, name: listed.boards[0].name };
     }
+    // A personal account / dead token cannot create a board either.
+    if (listed.kind === "personal_account" || listed.kind === "reconnect") return null;
+    // Empty account, or the list was unreachable: try creating one.
 
     try {
-      const res = await fetchT("https://api.pinterest.com/v5/boards", {
+      const res = await fetchT(`${pinterestApiBase()}/v5/boards`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({ name: "PostAutomation", privacy: "PUBLIC" }),
       });
       const data: any = await res.json().catch(() => null);
@@ -108,7 +106,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async refreshAccessToken(refreshToken: string, config: OAuthConfig): Promise<OAuthTokens> {
-    const res = await fetchT("https://api.pinterest.com/v5/oauth/token", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/oauth/token`, {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
@@ -161,25 +159,51 @@ export class PinterestProvider extends SocialProvider {
       };
     }
 
-    const res = await fetch("https://api.pinterest.com/v5/pins", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tokens.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(pinBody),
-    });
+    // 🔴 Creating a Pin is NOT idempotent. Any outcome we cannot read (request
+    // dispatched then lost, timeout, 5xx, unreadable body, OK without an id)
+    // MAY have created the Pin, so it is parked as "Needs check" instead of
+    // being retried into a duplicate (the 2026-08-18 duplicate-post rule).
+    const unknown = (why: string, cause?: unknown) =>
+      new AmbiguousPublishError(
+        `Pinterest may have created this Pin (${why}). Check the board before retrying.`,
+        { platform: "PINTEREST", cause }
+      );
 
-    const data: any = await res.json();
+    let res: Response;
+    try {
+      res = await fetch(`${pinterestApiBase()}/v5/pins`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tokens.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(pinBody),
+        signal: AbortSignal.timeout(90_000),
+      });
+    } catch (err) {
+      // DNS failure / connection refused = never reached Pinterest: retry is safe.
+      if (!isIndeterminatePublishError(err)) throw err;
+      throw unknown("no response", err);
+    }
+
+    const data: any = await res.json().catch(() => null);
+    if (res.status >= 500) throw unknown(`HTTP ${res.status}`);
     if (!res.ok) {
       if (isPinterestPersonalAccountError(data)) {
         throw new PublishRefusedError(PINTEREST_PERSONAL_ACCOUNT_MESSAGE, { reason: "rejected", platform: "PINTEREST" });
       }
-      throw new Error(`Pinterest pin creation failed: ${JSON.stringify(data)}`);
+      const detail = typeof data?.message === "string" ? data.message.slice(0, 300) : `HTTP ${res.status}`;
+      // 401 (expired token) and 429 (rate limit) stay retryable so the worker
+      // can refresh / back off. Every other 4xx is a definite refusal: retrying
+      // the same request only fails again (e.g. code 29, Trial on production).
+      if (res.status === 429) throw new Error(`Pinterest rate limit reached (HTTP 429): ${detail}`);
+      if (res.status === 401) throw new Error(`Pinterest pin creation failed (HTTP 401): ${detail}`);
+      throw new PublishRefusedError(`Pinterest refused this Pin: ${detail}`, { reason: "rejected", platform: "PINTEREST" });
     }
+    if (!data?.id) throw unknown("no Pin id in the reply");
 
     return {
-      platformPostId: data.id,
+      platformPostId: String(data.id),
       url: `https://www.pinterest.com/pin/${data.id}/`,
       metadata: data,
     };
@@ -187,7 +211,7 @@ export class PinterestProvider extends SocialProvider {
 
   async deletePost(tokens: OAuthTokens, platformPostId: string): Promise<void> {
     const res = await fetch(
-      `https://api.pinterest.com/v5/pins/${platformPostId}`,
+      `${pinterestApiBase()}/v5/pins/${platformPostId}`,
       {
         method: "DELETE",
         headers: { Authorization: `Bearer ${tokens.accessToken}` },
@@ -200,7 +224,7 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async getProfile(tokens: OAuthTokens): Promise<SocialProfile> {
-    const res = await fetchT("https://api.pinterest.com/v5/user_account", {
+    const res = await fetchT(`${pinterestApiBase()}/v5/user_account`, {
       headers: { Authorization: `Bearer ${tokens.accessToken}` },
     });
 
@@ -217,7 +241,7 @@ export class PinterestProvider extends SocialProvider {
 
   async getPostAnalytics(tokens: OAuthTokens, platformPostId: string): Promise<SocialAnalytics | null> {
     const res = await fetch(
-      `https://api.pinterest.com/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(30)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
+      `${pinterestApiBase()}/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(30)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
       { headers: { Authorization: `Bearer ${tokens.accessToken}` } }
     );
 
