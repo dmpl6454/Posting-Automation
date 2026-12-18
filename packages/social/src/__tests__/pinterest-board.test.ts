@@ -25,12 +25,12 @@ describe("Pinterest connect picks a board", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method ?? "GET"} ${url}`);
       if (url.includes("/oauth/token")) return json(200, tokenBody);
-      if (url.includes("/v5/boards")) return json(200, { items: [{ id: "b1", name: "Recipes" }, { id: "b2", name: "Other" }] });
+      if (url.includes("/v5/boards")) return json(200, { items: [{ id: "1001", name: "Recipes" }, { id: "1002", name: "Other" }] });
       throw new Error("unexpected " + url);
     }));
     const tokens = await new PinterestProvider().exchangeCodeForTokens("code", config);
     expect(tokens.accessToken).toBe("tok");
-    expect(tokens.metadata).toEqual({ boardId: "b1", boardName: "Recipes" });
+    expect(tokens.metadata).toEqual({ boardId: "1001", boardName: "Recipes" });
     expect(calls.some((c) => c.startsWith("POST https://api-sandbox.pinterest.com/v5/boards"))).toBe(false);
   });
 

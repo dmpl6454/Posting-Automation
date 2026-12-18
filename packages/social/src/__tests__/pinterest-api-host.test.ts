@@ -40,3 +40,50 @@ describe("Pinterest API host", () => {
     expect(urls.every((u) => u.startsWith("https://api-sandbox.pinterest.com/v5/"))).toBe(true);
   });
 });
+
+describe("Pinterest Pin creation outcomes (no duplicate Pins)", () => {
+  const payload = { content: "x", mediaUrls: ["https://x.test/a.jpg"], mediaTypes: ["image/jpeg"], metadata: { boardId: "123" } } as any;
+  const run = () => new PinterestProvider().publishPost({ accessToken: "t" }, payload);
+
+  it("a dropped connection after sending is UNKNOWN (Needs check), not retried", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } });
+    }));
+    await expect(run()).rejects.toMatchObject({ isAmbiguousPublish: true });
+  });
+
+  it("a connection that never opened is a plain retryable error", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+    }));
+    const err: any = await run().catch((e) => e);
+    expect(err.isAmbiguousPublish).toBeUndefined();
+    expect(err.isPublishRefused).toBeUndefined();
+  });
+
+  it("a 5xx or an HTML body is UNKNOWN", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>502</html>", { status: 502 })));
+    await expect(run()).rejects.toMatchObject({ isAmbiguousPublish: true });
+  });
+
+  it("a 4xx refusal (Trial on production, code 29) is final, not retried", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () =>
+      json(403, { code: 29, message: "Apps with Trial access may not create Pins in production" })
+    ));
+    const err: any = await run().catch((e) => e);
+    expect(err.isPublishRefused).toBe(true);
+    expect(err.message).toContain("Trial access");
+  });
+
+  it("401 and 429 stay retryable for token refresh / back-off", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(429, { code: 8, message: "slow down" })));
+    const err: any = await run().catch((e) => e);
+    expect(err.isPublishRefused).toBeUndefined();
+    expect(err.message).toMatch(/rate limit/);
+  });
+
+  it("an OK reply without an id is UNKNOWN", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => json(201, {})));
+    await expect(run()).rejects.toMatchObject({ isAmbiguousPublish: true });
+  });
+});
