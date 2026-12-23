@@ -485,23 +485,38 @@ services:
     networks:
       - internal
 
-  # ─── Database Backup (cron) ─────────────────────────────────────
+  # ─── Database Backup (nightly, 21:30 UTC = 03:00 IST) ───────────
+  # Started by scripts/deploy.sh (ensure_backup). `docker ps` shows it unhealthy
+  # when the newest good backup is over 26 h old.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped
+    init: true
     environment:
       PGHOST: postgres
       PGUSER: ${POSTGRES_USER:-postautomation}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB:-postautomation}
-      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
     volumes:
       - db_backups:/backups
       - ./docker/backup.sh:/usr/local/bin/backup.sh:ro
     entrypoint: ["/bin/sh", "-c"]
-    command: ["chmod +x /usr/local/bin/backup.sh && echo '0 2 * * * /usr/local/bin/backup.sh' | crontab - && crond -f -l 2"]
-    profiles:
-      - backup
+    command:
+      - |
+        echo '30 21 * * * sh /usr/local/bin/backup.sh >/proc/1/fd/1 2>&1' | crontab -
+        rmdir /tmp/backup.lock 2>/dev/null   # left if a restart cut a backup short
+        sh /usr/local/bin/backup.sh --if-stale
+        exec crond -f -l 8
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/backup.sh", "--check"]
+      interval: 10m
+      timeout: 10s
+      start_period: 10m
+      retries: 1
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - internal
 
