@@ -4407,3 +4407,11 @@ or an active **7-day trial**. Only this gate turns on: post/AI/channel limits st
   account (inferred from the docs' "non-business users", not yet verified live).
 - Trial access: Pins are created but **visible only to their creator** until Pinterest grants Standard access.
 - Exactly one image. Video Pins need Pinterest's separate media upload and are refused up front.
+
+## 💾 Nightly database backup (2026-12-23)
+
+The `backup` compose service sat behind a profile nobody started, so production had **no automatic backup**. It now has no profile and `deploy.sh` (`ensure_backup`) recreates it on every deploy (the script is a bind-mounted file; a running container keeps the pre-pull copy).
+- 21:30 UTC (03:00 IST) nightly, plus at container start when the newest is over 20 h old. Kept 14 days (`BACKUP_RETENTION_DAYS`) in the `db_backups` volume.
+- [docker/backup.sh](docker/backup.sh): dump to `*.partial`, checked with `pg_restore --list`, then renamed, so any `.dump` is complete. Old ones are deleted only after a good run. Refuses under 5 GB free. ⚠️ Do not pipe pg_dump into gzip again: it hid failures.
+- Unhealthy in `docker ps` = newest backup over 26 h old. Nothing pages anyone about it. Look: `docker logs postautomation-backup-1`; run now: `docker exec postautomation-backup-1 sh /usr/local/bin/backup.sh`.
+- **⚠️ Same disk as the database.** This covers bad deploys and deleted data, NOT losing the server. Media (MinIO) is not backed up at all.
