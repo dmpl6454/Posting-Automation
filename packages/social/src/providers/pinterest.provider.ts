@@ -20,7 +20,7 @@ import {
   PINTEREST_ONE_IMAGE_MESSAGE,
   PINTEREST_PERSONAL_ACCOUNT_MESSAGE,
 } from "../utils/pinterest-boards";
-import { pinterestApiBase } from "../utils/pinterest-api";
+import { isPinterestSandbox, PINTEREST_SANDBOX_KEY, pinterestApiBase } from "../utils/pinterest-api";
 
 export class PinterestProvider extends SocialProvider {
   readonly platform: SocialPlatform = "PINTEREST";
@@ -87,9 +87,10 @@ export class PinterestProvider extends SocialProvider {
     if (listed.kind === "ok" && listed.boards[0]) {
       return { id: listed.boards[0].id, name: listed.boards[0].name };
     }
-    // A personal account / dead token cannot create a board either.
-    if (listed.kind === "personal_account" || listed.kind === "reconnect") return null;
-    // Empty account, or the list was unreachable: try creating one.
+    // Create one ONLY when Pinterest said the account has none. An unreadable
+    // list used to create a stray public "PostAutomation" board on accounts that
+    // had boards; without a default the user simply picks one in Compose.
+    if (listed.kind !== "ok") return null;
 
     const created = await createPinterestBoard(accessToken, "PostAutomation");
     if (created.kind === "ok") return { id: created.board.id, name: created.board.name };
@@ -193,10 +194,13 @@ export class PinterestProvider extends SocialProvider {
     }
     if (!data?.id) throw unknown("no Pin id in the reply");
 
+    // A sandbox Pin is not public: a pinterest.com link would present a test as
+    // live. No link, plus a marker the post page shows as "Test only".
+    const sandbox = isPinterestSandbox();
     return {
       platformPostId: String(data.id),
-      url: `https://www.pinterest.com/pin/${data.id}/`,
-      metadata: data,
+      url: sandbox ? "" : `https://www.pinterest.com/pin/${data.id}/`,
+      metadata: sandbox ? { ...data, [PINTEREST_SANDBOX_KEY]: true } : data,
     };
   }
 
@@ -231,18 +235,36 @@ export class PinterestProvider extends SocialProvider {
   }
 
   async getPostAnalytics(tokens: OAuthTokens, platformPostId: string): Promise<SocialAnalytics | null> {
+    // Pinterest's API spec marks this endpoint "x-sandbox: disabled".
+    if (isPinterestSandbox()) return null;
+    // 89 days: the API refuses a start more than 90 days back, and our syncs stop
+    // at 90. With 30, a Pin's totals would shrink once it was a month old.
     const res = await fetch(
-      `${pinterestApiBase()}/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(30)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
+      `${pinterestApiBase()}/v5/pins/${platformPostId}/analytics?start_date=${this.getDateDaysAgo(89)}&end_date=${this.getToday()}&metric_types=IMPRESSION,PIN_CLICK,SAVE,OUTBOUND_CLICK`,
       { headers: { Authorization: `Bearer ${tokens.accessToken}` } }
     );
 
     const data: any = await res.json();
     if (!res.ok) return null;
 
-    const all = data.all || {};
-    const impressions = this.sumMetric(all.IMPRESSION);
-    const clicks = this.sumMetric(all.PIN_CLICK) + this.sumMetric(all.OUTBOUND_CLICK);
-    const saves = this.sumMetric(all.SAVE);
+    // { all: { summary_metrics: { IMPRESSION: 240, ... }, daily_metrics, lifetime_metrics } }.
+    // The totals used to be read from `all.IMPRESSION`, which does not exist, so
+    // every Pin stored a confident 0.
+    const totals = data?.all?.summary_metrics;
+    if (!totals || typeof totals !== "object") return null;
+    const read = (k: string) => (typeof totals[k] === "number" ? (totals[k] as number) : undefined);
+    const pinClicks = read("PIN_CLICK");
+    const outbound = read("OUTBOUND_CLICK");
+    const has = {
+      impressions: read("IMPRESSION") !== undefined,
+      clicks: pinClicks !== undefined || outbound !== undefined,
+      likes: read("SAVE") !== undefined,
+    };
+    // Nothing reported yet is "not captured", never a measured zero.
+    if (!has.impressions && !has.clicks && !has.likes) return null;
+    const impressions = read("IMPRESSION") ?? 0;
+    const clicks = (pinClicks ?? 0) + (outbound ?? 0);
+    const saves = read("SAVE") ?? 0;
 
     return {
       impressions,
@@ -256,13 +278,8 @@ export class PinterestProvider extends SocialProvider {
       likeKind: "saves", // the "likes" column actually holds Pin saves
       reachIsDistinct: false, // reach aliased from impressions
       source: "api",
-      metricsAvailable: { comments: false, shares: false, reach: false },
+      metricsAvailable: { ...has, comments: false, shares: false, reach: false, views: false },
     };
-  }
-
-  private sumMetric(metricObj: Record<string, number> | undefined): number {
-    if (!metricObj) return 0;
-    return Object.values(metricObj).reduce((sum, val) => sum + (val || 0), 0);
   }
 
   private getToday(): string {

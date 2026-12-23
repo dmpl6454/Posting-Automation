@@ -10,6 +10,7 @@ import {
   PINTEREST_RECONNECT_MESSAGE,
   PINTEREST_UNREACHABLE_MESSAGE,
 } from "@postautomation/social/src/utils/pinterest-boards";
+import { isPinterestSandbox } from "@postautomation/social/src/utils/pinterest-api";
 
 /**
  * Pinterest boards for Compose's board picker (2026-12-17). Read live, never
@@ -30,7 +31,7 @@ export const pinterestRouter = createRouter({
       if (result.kind === "ok") {
         const md = channel.metadata as { boardId?: unknown } | null;
         const defaultBoardId = typeof md?.boardId === "string" ? md.boardId : null;
-        return { boards: result.boards, truncated: result.truncated, defaultBoardId };
+        return { boards: result.boards, truncated: result.truncated, defaultBoardId, sandbox: isPinterestSandbox() };
       }
       if (result.kind === "personal_account") {
         throw new TRPCError({ code: "PRECONDITION_FAILED", message: PINTEREST_PERSONAL_ACCOUNT_MESSAGE });
