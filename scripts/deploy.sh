@@ -416,6 +416,15 @@ restart_nginx() {
   fi
 }
 
+# The nightly database backup (docker/backup.sh). Recreated each time because the
+# script is a bind-mounted file: after a `git pull` the running container still
+# holds the old one. Never fails a deploy; the site does not depend on it.
+ensure_backup() {
+  log "Starting the nightly database backup..."
+  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --no-deps --force-recreate backup \
+    || warn "The nightly database backup did NOT start: docker logs postautomation-backup-1"
+}
+
 cmd_deploy() {
   log "Deploying PostAutomation..."
   check_prereqs
@@ -450,6 +459,7 @@ cmd_deploy() {
   docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --no-deps --timeout "$WORKER_STOP_TIMEOUT" worker
   restart_nginx
   gate_worker
+  ensure_backup
 
   # Cap Docker build-cache / stale-image growth. Every deploy leaves the previous
   # images' layers and the full builder cache behind; measured 2026-08-31 these had
