@@ -10,7 +10,7 @@ import { Input } from "~/components/ui/input";
 import { toast } from "~/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select";
 import { ChannelAvatar } from "~/components/channel-avatar";
-import { effectiveBoardId, type PinterestBoardsState, type PinterestChoice } from "~/lib/pinterest-post";
+import { effectiveBoardId, PINTEREST_TEST_MODE_MESSAGE, type PinterestBoardsState, type PinterestChoice } from "~/lib/pinterest-post";
 
 /** One board list per selected Pinterest channel; the card and the submit gate read the same state. */
 export function usePinterestBoards(channelIds: string[]) {
@@ -30,6 +30,7 @@ export function usePinterestBoards(channelIds: string[]) {
       boards: [...listed, ...extra],
       truncated: q?.data?.truncated ?? false,
       defaultBoardId: q?.data?.defaultBoardId ?? null,
+      sandbox: q?.data?.sandbox ?? false,
       error: q?.error ? humanizeError(q.error, "Couldn't load boards. Try again.") : null,
     };
   });
@@ -63,6 +64,15 @@ export function PinterestBoardPicker({
         <CardDescription>Choose the board this Pin is saved to.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {channels.some((ch) => boards[ch.id]?.sandbox) ? (
+          <p
+            role="note"
+            className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 flex-none" />
+            <span>{PINTEREST_TEST_MODE_MESSAGE}</span>
+          </p>
+        ) : null}
         {channels.map((ch) => {
           const s = boards[ch.id];
           return (

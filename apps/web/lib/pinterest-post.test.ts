@@ -42,3 +42,13 @@ describe("Compose wiring", () => {
     expect(compose).toMatch(/\|\| pinterestBlock\) && \(/);
   });
 });
+
+describe("Pinterest test mode", () => {
+  it("only a target the worker marked is a test Pin", async () => {
+    const { isPinterestTestPin } = await import("./pinterest-post");
+    expect(isPinterestTestPin({ metadata: { pinterestSandbox: true } })).toBe(true);
+    for (const metadata of [undefined, null, {}, { pinterestSandbox: "true" }]) {
+      expect(isPinterestTestPin({ metadata })).toBe(false);
+    }
+  });
+});

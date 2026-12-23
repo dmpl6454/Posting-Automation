@@ -4408,6 +4408,14 @@ or an active **7-day trial**. Only this gate turns on: post/AI/channel limits st
 - Trial access: Pins are created but **visible only to their creator** until Pinterest grants Standard access.
 - Exactly one image. Video Pins need Pinterest's separate media upload and are refused up front.
 
+## 📌 Pinterest test mode is shown as a test (2026-12-23)
+
+Until Pinterest grants Standard access the app posts to its SANDBOX (`PINTEREST_API_ENV` unset), where a Pin is visible only to its creator.
+- A sandbox Pin stores **no `publishedUrl`** and `PostTarget.metadata.pinterestSandbox: true` → "Test only, not public" on the post page; Compose's board card shows a test-mode note (`pinterest.boards` returns `sandbox`). Do not put the pinterest.com link back for sandbox Pins.
+- Analytics are read from **`all.summary_metrics`** (Pinterest's OpenAPI spec). They used to be read from `all.IMPRESSION`, which does not exist, so every Pin stored 0. No totals ⇒ `null` (not captured). The endpoint is not offered in the sandbox, so it is not called there. The window is 89 days (API limit 90). Not yet verified against a live production Pin.
+- `pickBoard` creates a board ONLY when Pinterest answered that the account has none, never when the list could not be read.
+- After approval: set `PINTEREST_API_ENV=production` (web AND worker), redeploy, reconnect every Pinterest channel.
+
 ## 💾 Nightly database backup (2026-12-23)
 
 The `backup` compose service sat behind a profile nobody started, so production had **no automatic backup**. It now has no profile and `deploy.sh` (`ensure_backup`) recreates it on every deploy (the script is a bind-mounted file; a running container keeps the pre-pull copy).

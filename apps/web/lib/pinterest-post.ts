@@ -2,6 +2,7 @@ import {
   PINTEREST_BOARD_ID_RE,
   PINTEREST_ONE_IMAGE_MESSAGE,
 } from "@postautomation/social/src/utils/pinterest-boards";
+import { PINTEREST_SANDBOX_KEY } from "@postautomation/social/src/utils/pinterest-api";
 
 export interface PinterestChoice {
   boardId: string;
@@ -13,6 +14,16 @@ export interface PinterestBoardsState {
   truncated: boolean;
   defaultBoardId: string | null;
   error: string | null;
+  /** The server posts to Pinterest's test environment. */
+  sandbox?: boolean;
+}
+
+export const PINTEREST_TEST_MODE_MESSAGE =
+  "Test mode: Pinterest hasn't approved this app for public posting yet. Pins are created in Pinterest's test environment, and only the account that made them can see them.";
+
+/** A published target that is only a test Pin (PostTarget.metadata, set by the worker). */
+export function isPinterestTestPin(target: { metadata?: unknown }): boolean {
+  return (target.metadata as Record<string, unknown> | null | undefined)?.[PINTEREST_SANDBOX_KEY] === true;
 }
 
 /** The board a Pin will land on: the user's choice, else the connected default, else none. */

@@ -14,7 +14,13 @@
  * and boards are visible only to their creator.
  */
 export function pinterestApiBase(): string {
-  return process.env.PINTEREST_API_ENV === "production"
-    ? "https://api.pinterest.com"
-    : "https://api-sandbox.pinterest.com";
+  return isPinterestSandbox() ? "https://api-sandbox.pinterest.com" : "https://api.pinterest.com";
 }
+
+/** True while Pins go to Pinterest's test environment, where nobody but their creator can see them. */
+export function isPinterestSandbox(): boolean {
+  return process.env.PINTEREST_API_ENV !== "production";
+}
+
+/** PostTarget.metadata key on a Pin made in the sandbox: "published", but not public. */
+export const PINTEREST_SANDBOX_KEY = "pinterestSandbox";

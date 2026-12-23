@@ -1,5 +1,6 @@
 "use client";
 
+import { isPinterestTestPin, PINTEREST_TEST_MODE_MESSAGE } from "~/lib/pinterest-post";
 import { humanizeError } from "~/lib/errors";
 
 import { useState, useEffect } from "react";
@@ -723,6 +724,15 @@ export default function PostDetailPage() {
                           ? "Deleted from platform"
                           : target.status.charAt(0) + target.status.slice(1).toLowerCase()}
                     </Badge>
+                    {target.status === "PUBLISHED" && isPinterestTestPin(target) && (
+                      <Badge
+                        variant="outline"
+                        title={PINTEREST_TEST_MODE_MESSAGE}
+                        className="border-amber-500 text-xs text-amber-600 dark:text-amber-400"
+                      >
+                        Test only, not public
+                      </Badge>
+                    )}
                     {target.ambiguousAt && (
                       <Button
                         size="sm"
