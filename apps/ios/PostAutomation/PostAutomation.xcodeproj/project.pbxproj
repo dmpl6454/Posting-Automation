@@ -28,6 +28,8 @@
 		285B3AF531AC6478E3079991 /* AIRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0385E6A8D6155A4DC8D2629D /* AIRulesTests.swift */; };
 		2AF8BE8DE1560CEAA476D867 /* AdminUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF46E8007B88FBAA45772C8E /* AdminUITests.swift */; };
 		325CDD7196B0F1DB125D9FD7 /* InsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07416AE1047378517C4CBC8C /* InsightsView.swift */; };
+		35E8CC80F7F353A197384927 /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF4352053C630BDB08623F75 /* PrivacyManifestTests.swift */; };
+		39056B2E0B92192EA920CF4F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 35E0C3E2DD63595CBD191DC5 /* PrivacyInfo.xcprivacy */; };
 		3D14B8D9BD52E93F49FEAAD6 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F299A69FF530BC344C35326 /* ComposeView.swift */; };
 		3FA46FDB589C6611BFBFDF4D /* LoginUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 508F07865518EC5587FA9E2E /* LoginUITests.swift */; };
 		4469FC953A0761801F7F2686 /* User.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B09A76AE65CB9144FF2C7CC /* User.swift */; };
@@ -113,6 +115,7 @@
 		2B76D3B6CE32E7146CA6EF15 /* InsightsRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsRulesTests.swift; sourceTree = "<group>"; };
 		30FE81505BBB7381EF945859 /* AdminRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminRulesTests.swift; sourceTree = "<group>"; };
 		336EFFB7D3B5C86A6E4874F8 /* CommentThreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentThreadView.swift; sourceTree = "<group>"; };
+		35E0C3E2DD63595CBD191DC5 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		4A111730978488A86D2FAD59 /* AuthServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthServiceTests.swift; sourceTree = "<group>"; };
 		4BF4E1B8CA96F826D2A9FD9D /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		4F9B1E58861573BE53F557D5 /* ChannelPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChannelPickerSheet.swift; sourceTree = "<group>"; };
@@ -153,6 +156,7 @@
 		C4E465DE89282AA2C0A7A346 /* MediaLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaLibraryView.swift; sourceTree = "<group>"; };
 		C575C3B99D0CCBE40B4AFB8C /* TRPCClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TRPCClientTests.swift; sourceTree = "<group>"; };
 		C699B3E35E39EFCBAA2A5863 /* CreateWithAISheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateWithAISheet.swift; sourceTree = "<group>"; };
+		CF4352053C630BDB08623F75 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
 		CF46E8007B88FBAA45772C8E /* AdminUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminUITests.swift; sourceTree = "<group>"; };
 		D1F82EA369B5B72AD4D8201C /* MediaUploadPlanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaUploadPlanTests.swift; sourceTree = "<group>"; };
 		D2FC2775AE4E649DEEE56573 /* LoginRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginRulesTests.swift; sourceTree = "<group>"; };
@@ -272,6 +276,7 @@
 				D1F82EA369B5B72AD4D8201C /* MediaUploadPlanTests.swift */,
 				AB0D625B754C6BD4A7526A94 /* PlatformParityTests.swift */,
 				9B7D0D23373C8CE870FD9B34 /* PostRulesTests.swift */,
+				CF4352053C630BDB08623F75 /* PrivacyManifestTests.swift */,
 				C575C3B99D0CCBE40B4AFB8C /* TRPCClientTests.swift */,
 				755E023D02DFEF8BAE98E8E0 /* XlsxWriterTests.swift */,
 			);
@@ -304,6 +309,7 @@
 			children = (
 				1B467D7D2571350BE93C12F5 /* Assets.xcassets */,
 				C04EB41B11CD3C2D5DF1111D /* Info.plist */,
+				35E0C3E2DD63595CBD191DC5 /* PrivacyInfo.xcprivacy */,
 				1170151D93AA99D2C91A450F /* App */,
 				221CF811842E9157BA67ADC9 /* Core */,
 				9D4B206BAA88295E19291997 /* Features */,
@@ -497,6 +503,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CEFA00CBA804881555BE7963 /* Assets.xcassets in Resources */,
+				39056B2E0B92192EA920CF4F /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -518,6 +525,7 @@
 				FB532219A92AB5F28488C026 /* MediaUploadPlanTests.swift in Sources */,
 				D50C3CC3171F9959B895D2AD /* PlatformParityTests.swift in Sources */,
 				CAB32929B952409CAAFE6D9E /* PostRulesTests.swift in Sources */,
+				35E8CC80F7F353A197384927 /* PrivacyManifestTests.swift in Sources */,
 				0549C19EA201F26B16BB9CEF /* TRPCClientTests.swift in Sources */,
 				5DFC48EB0B9312E9828B2466 /* XlsxWriterTests.swift in Sources */,
 			);
