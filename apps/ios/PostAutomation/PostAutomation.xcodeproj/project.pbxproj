@@ -56,6 +56,7 @@
 		AD2E40A016BE17705ADBEB63 /* InsightsRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B76D3B6CE32E7146CA6EF15 /* InsightsRulesTests.swift */; };
 		AEDD5082E75F937454012359 /* PostRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E254ADBA813DD2AD3AA7A9A /* PostRules.swift */; };
 		B29C42F2974A7558AB2427A4 /* ReportsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5E1969942D8123AE26E78EB /* ReportsView.swift */; };
+		B96EC9756AE8B75759860877 /* PlanGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24B8F0941A25A6ADDB806227 /* PlanGate.swift */; };
 		BFD4477B70B65D041F8FBAA2 /* PostAutomationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96B8A954DA43E7551D95FF55 /* PostAutomationApp.swift */; };
 		C3B7298ACE260C3E656B1279 /* ComposePayloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF69FF8DF4DCE4FFF7EAD621 /* ComposePayloadTests.swift */; };
 		CAB32929B952409CAAFE6D9E /* PostRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B7D0D23373C8CE870FD9B34 /* PostRulesTests.swift */; };
@@ -63,6 +64,7 @@
 		CD1F98A5E809ABA2FC58F10A /* PostsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 740B5CA21636812F1293FAA4 /* PostsUITests.swift */; };
 		CEFA00CBA804881555BE7963 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1B467D7D2571350BE93C12F5 /* Assets.xcassets */; };
 		D02056C6510611B6B0B222C2 /* LibraryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C3CBE75136F1F6CB82EDC0 /* LibraryUITests.swift */; };
+		D50C3CC3171F9959B895D2AD /* PlatformParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0D625B754C6BD4A7526A94 /* PlatformParityTests.swift */; };
 		D7C0DE20EB32680194D52C76 /* NotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E1D8BEE4970AC86FCC98F2 /* NotificationsView.swift */; };
 		DF8DD1AEFE9AE5EEAD6989DD /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF4E1B8CA96F826D2A9FD9D /* SessionStore.swift */; };
 		E5424D17E449093EC502BBE8 /* ComposePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E9D3B4BB41C44604A44CE27 /* ComposePayload.swift */; };
@@ -70,6 +72,7 @@
 		EEB30E3779517922705A4B40 /* CommentThreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336EFFB7D3B5C86A6E4874F8 /* CommentThreadView.swift */; };
 		F12A7E19309B9C10F0585F83 /* AdminModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78322CF54462E0EB587A10D8 /* AdminModels.swift */; };
 		F1F88DD2CEB8F7B0594584D6 /* APIConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96F3382F86DEAD9DDF43EDF2 /* APIConfig.swift */; };
+		F68D69A16259B7AE27E71BDB /* PinterestSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA88607560745E580096EB6 /* PinterestSettingsView.swift */; };
 		FB532219A92AB5F28488C026 /* MediaUploadPlanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1F82EA369B5B72AD4D8201C /* MediaUploadPlanTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -105,6 +108,8 @@
 		1E9D3B4BB41C44604A44CE27 /* ComposePayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposePayload.swift; sourceTree = "<group>"; };
 		21EBD623662C844A180779D9 /* InboxRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxRulesTests.swift; sourceTree = "<group>"; };
 		23D8D85B77824501C876A22F /* DeleteAccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteAccountView.swift; sourceTree = "<group>"; };
+		24B8F0941A25A6ADDB806227 /* PlanGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGate.swift; sourceTree = "<group>"; };
+		2AA88607560745E580096EB6 /* PinterestSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinterestSettingsView.swift; sourceTree = "<group>"; };
 		2B76D3B6CE32E7146CA6EF15 /* InsightsRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InsightsRulesTests.swift; sourceTree = "<group>"; };
 		30FE81505BBB7381EF945859 /* AdminRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminRulesTests.swift; sourceTree = "<group>"; };
 		336EFFB7D3B5C86A6E4874F8 /* CommentThreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentThreadView.swift; sourceTree = "<group>"; };
@@ -138,6 +143,7 @@
 		A5E1969942D8123AE26E78EB /* ReportsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportsView.swift; sourceTree = "<group>"; };
 		A783C75DA53C77AE12E584B2 /* XlsxWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XlsxWriter.swift; sourceTree = "<group>"; };
 		AA7AE2C94AEC24A1B40037B1 /* InboxModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxModels.swift; sourceTree = "<group>"; };
+		AB0D625B754C6BD4A7526A94 /* PlatformParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformParityTests.swift; sourceTree = "<group>"; };
 		ABA78959E6214C81BC8D6202 /* AIUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIUITests.swift; sourceTree = "<group>"; };
 		AF69FF8DF4DCE4FFF7EAD621 /* ComposePayloadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposePayloadTests.swift; sourceTree = "<group>"; };
 		B26FC6CD7C4AAAE93C20A20C /* CommentsInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentsInboxView.swift; sourceTree = "<group>"; };
@@ -264,6 +270,7 @@
 				7B03A514A0F230F7D3AEE756 /* LibraryRulesTests.swift */,
 				D2FC2775AE4E649DEEE56573 /* LoginRulesTests.swift */,
 				D1F82EA369B5B72AD4D8201C /* MediaUploadPlanTests.swift */,
+				AB0D625B754C6BD4A7526A94 /* PlatformParityTests.swift */,
 				9B7D0D23373C8CE870FD9B34 /* PostRulesTests.swift */,
 				C575C3B99D0CCBE40B4AFB8C /* TRPCClientTests.swift */,
 				755E023D02DFEF8BAE98E8E0 /* XlsxWriterTests.swift */,
@@ -366,6 +373,7 @@
 				5E2122B7FA211A4CE11BE0CB /* ComposeAttachments.swift */,
 				1E9D3B4BB41C44604A44CE27 /* ComposePayload.swift */,
 				8F299A69FF530BC344C35326 /* ComposeView.swift */,
+				2AA88607560745E580096EB6 /* PinterestSettingsView.swift */,
 				0A64FACF60559AE822C16864 /* TikTokSettingsView.swift */,
 			);
 			path = Compose;
@@ -375,6 +383,7 @@
 			isa = PBXGroup;
 			children = (
 				F086111A5C52B8C7D9E6B76F /* Models.swift */,
+				24B8F0941A25A6ADDB806227 /* PlanGate.swift */,
 				7B09A76AE65CB9144FF2C7CC /* User.swift */,
 			);
 			path = Models;
@@ -507,6 +516,7 @@
 				CCF40736319BC0C932D1C317 /* LibraryRulesTests.swift in Sources */,
 				1985ED25617D2F945D260C09 /* LoginRulesTests.swift in Sources */,
 				FB532219A92AB5F28488C026 /* MediaUploadPlanTests.swift in Sources */,
+				D50C3CC3171F9959B895D2AD /* PlatformParityTests.swift in Sources */,
 				CAB32929B952409CAAFE6D9E /* PostRulesTests.swift in Sources */,
 				0549C19EA201F26B16BB9CEF /* TRPCClientTests.swift in Sources */,
 				5DFC48EB0B9312E9828B2466 /* XlsxWriterTests.swift in Sources */,
@@ -547,6 +557,8 @@
 				462604161F9F8AE0DC25950B /* MessagesView.swift in Sources */,
 				4E3F23AC854D99B5F72D4835 /* Models.swift in Sources */,
 				D7C0DE20EB32680194D52C76 /* NotificationsView.swift in Sources */,
+				F68D69A16259B7AE27E71BDB /* PinterestSettingsView.swift in Sources */,
+				B96EC9756AE8B75759860877 /* PlanGate.swift in Sources */,
 				BFD4477B70B65D041F8FBAA2 /* PostAutomationApp.swift in Sources */,
 				7513427A6C1213D6B20474A3 /* PostDetailView.swift in Sources */,
 				AEDD5082E75F937454012359 /* PostRules.swift in Sources */,

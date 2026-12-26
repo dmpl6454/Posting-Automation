@@ -135,6 +135,10 @@ struct ComposeDraft {
     var youtubeTitle = ""
     var youtubePrivacy = "public"
     var videoCoverMediaId: String?
+    var pinterestBoards: [String: PinterestBoardsResult] = [:]
+    var pinterestErrors: [String: String] = [:]
+    var pinterestChoices: [String: PinterestChoice] = [:]
+    var gate: PlatformGate?                 // nil = not loaded; the server still decides
 }
 
 enum ComposeRules {
@@ -185,6 +189,9 @@ enum ComposeRules {
     /// things that would make the request itself fail.
     static func blockReason(_ d: ComposeDraft, action: SubmitAction) -> String? {
         if d.mediaBusy { return "Wait for the uploads to finish (or remove the failed one)." }
+        // First, so nobody writes a post they can't send. post.create applies the
+        // plan gate to drafts too.
+        if let reason = d.gate?.blockReason(d.channels) { return reason }
         let trimmed = d.content.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty && d.mode == .post && !everyChannelHasOwnCaption(d) {
             return "Write a caption."
@@ -196,6 +203,9 @@ enum ComposeRules {
                 return "Stories can only go to Instagram or Facebook. Remove: \(others.map(\.name).joined(separator: ", "))."
             }
             if d.storyMentions.count > storyMaxMentions { return "A story can tag at most 20 accounts." }
+        }
+        if d.mode == .post && hasPlatform(d, "INSTAGRAM") && d.storyMentions.count > storyMaxMentions {
+            return "A post can tag at most 20 people."
         }
         if d.firstComments.contains(where: { $0.count > firstCommentMaxLength }) {
             return "Each first comment can be at most 2,200 characters."
@@ -215,6 +225,12 @@ enum ComposeRules {
         }
         for ch in d.channels where ch.platform.raw == "TIKTOK" {
             if let reason = tiktokBlockReason(d, channel: ch, videos: videos, images: images) { return reason }
+        }
+        for ch in d.channels where ch.platform.raw == "PINTEREST" {
+            if let reason = PinterestRules.blockReason(d, channel: ch) { return reason }
+        }
+        if hasPlatform(d, "SNAPCHAT") && d.mediaKinds.count != 1 {
+            return "Snapchat posts take exactly one photo or video."
         }
         return nil
     }
@@ -289,6 +305,11 @@ enum ComposeRules {
                 if let s = d.tiktokDrafts[ch.id].flatMap(TikTokSettingsInput.init) { byChannel[ch.id] = s }
             }
             if !byChannel.isEmpty { input.tiktok = TikTokInput(byChannel: byChannel) }
+            // Only boards the user picked; otherwise the server uses the connected default.
+            var boards: [String: PinterestChoice] = [:]
+            for ch in d.channels where ch.platform.raw == "PINTEREST" { boards[ch.id] = d.pinterestChoices[ch.id] }
+            if !boards.isEmpty { input.pinterest = PinterestInput(byChannel: boards) }
+            if hasPlatform(d, "INSTAGRAM") && !d.storyMentions.isEmpty { input.instagramTags = d.storyMentions }
 
             var meta = PostMetadataInput()
             if hasPlatform(d, "YOUTUBE") {

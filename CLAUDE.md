@@ -269,6 +269,15 @@ and calls the same tRPC procedures the web app does. Full detail:
   a port of `apps/web/lib/xlsx.ts` (inline strings, never formulas; links only
   for safe http(s) URLs) with its own ZIP + CRC32 (`NSData.compressed(.zlib)` =
   raw DEFLATE). Tested by `XlsxWriterTests`, which unzips the output.
+- **Platform parity (2026-12-26, build 1.0 (6)):** Pinterest board per post + create a
+  board + test-mode notice ([PinterestSettingsView.swift](apps/ios/PostAutomation/Sources/Features/Compose/PinterestSettingsView.swift)),
+  "Test only, not public" on sandbox Pins, `instagramTags` on posts/reels (the same tag field
+  as stories), Snapchat = exactly one file, and the premium-platform gate from
+  `billing.currentPlan.platformGate` ([PlanGate.swift](apps/ios/PostAutomation/Sources/Models/PlanGate.swift)),
+  checked BEFORE drafts because `post.create` gates drafts too. ⚠️ The gate copy has no price,
+  link or "upgrade on the web" (App Store 3.1.1); server error text can still mention Billing.
+  Screens were checked against a local fake server, not a live signed-in account.
+  Tests: `PlatformParityTests`.
 - Not yet built: Google sign-in, push
   notifications for publish results. Story insights and group
   stats from the web Insights page are not in the app yet.

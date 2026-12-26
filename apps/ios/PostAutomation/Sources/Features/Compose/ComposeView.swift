@@ -51,6 +51,10 @@ struct ComposeView: View {
     @State private var tiktokErrors: [String: String] = [:]
     @State private var youtubeTitle = ""
     @State private var youtubePrivacy = "public"
+    @State private var pinterestBoards: [String: PinterestBoardsResult] = [:]
+    @State private var pinterestErrors: [String: String] = [:]
+    @State private var pinterestChoices: [String: PinterestChoice] = [:]
+    @State private var gate: PlatformGate?
 
     private let maxAttachments = 10
 
@@ -66,6 +70,7 @@ struct ComposeView: View {
     private var uploading: Bool { attachments.contains(where: \.isBusy) || cover?.isBusy == true }
     private var hasFailedUpload: Bool { attachments.contains { $0.failure != nil } || cover?.failure != nil }
     private var tiktokChannels: [Channel] { mode == .post ? selectedChannels.filter { $0.platform.raw == "TIKTOK" } : [] }
+    private var pinterestChannels: [Channel] { mode == .post ? selectedChannels.filter { $0.platform.raw == "PINTEREST" } : [] }
     private var storyMentions: (valid: [String], invalid: [String]) { ComposeRules.parseMentions(storyTagsText) }
 
     private var action: SubmitAction {
@@ -95,11 +100,15 @@ struct ComposeView: View {
         d.youtubeTitle = youtubeTitle
         d.youtubePrivacy = youtubePrivacy
         d.videoCoverMediaId = cover?.mediaId
+        d.pinterestBoards = pinterestBoards
+        d.pinterestErrors = pinterestErrors
+        d.pinterestChoices = pinterestChoices
+        d.gate = gate
         return d
     }
 
     private var blockReason: String? {
-        if mode == .story && !storyMentions.invalid.isEmpty {
+        if has("INSTAGRAM") && !storyMentions.invalid.isEmpty {
             return "Not valid Instagram usernames: \(storyMentions.invalid.joined(separator: ", "))."
         }
         return ComposeRules.blockReason(draft, action: action)
@@ -135,7 +144,7 @@ struct ComposeView: View {
                 mediaSection
                 channelSection
 
-                if mode == .story && has("INSTAGRAM") { storyTagsSection }
+                if has("INSTAGRAM") { tagsSection }
                 if mode == .post && selectedChannels.count > 1 { perChannelCaptionSection }
                 if mode == .post && selectedChannels.contains(where: { ComposeRules.firstCommentPlatforms.contains($0.platform.raw) }) {
                     firstCommentsSection
@@ -149,6 +158,17 @@ struct ComposeView: View {
                         onRetry: { Task { await loadCreator(ch) } }
                     )
                     .task(id: ch.id) { if tiktokCreators[ch.id] == nil { await loadCreator(ch) } }
+                }
+                ForEach(pinterestChannels) { ch in
+                    PinterestChannelSettings(
+                        channel: ch,
+                        result: pinterestBoards[ch.id],
+                        loadError: pinterestErrors[ch.id],
+                        choice: Binding(get: { pinterestChoices[ch.id] }, set: { pinterestChoices[ch.id] = $0 }),
+                        onRetry: { Task { await loadBoards(ch) } },
+                        onCreate: { await createBoard(ch, name: $0) }
+                    )
+                    .task(id: ch.id) { if pinterestBoards[ch.id] == nil { await loadBoards(ch) } }
                 }
                 if mode == .post && has("YOUTUBE") { youtubeSection }
                 if mode == .post && attachments.contains(where: { $0.kind == .video }) { coverSection }
@@ -207,6 +227,8 @@ struct ComposeView: View {
                 CreateWithAISheet(current: content, platforms: selectedChannels.map(\.platform.raw)) { content = $0 }
             }
             .task { if channels.isEmpty { await loadChannels() } }
+            // Every visit: a trial can start or end while the app stays open.
+            .task { await loadGate() }
             .onChange(of: mode) { _, newMode in
                 // Hidden channels must not stay selected.
                 if newMode == .story { selected = selected.filter { id in activeChannels.contains { $0.id == id } } }
@@ -309,18 +331,21 @@ struct ComposeView: View {
         }
     }
 
-    private var storyTagsSection: some View {
+    private var tagsSection: some View {
         Section {
             TextField("@username, @another", text: $storyTagsText, axis: .vertical)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("compose.tags")
             if !storyMentions.valid.isEmpty {
                 Text(storyMentions.valid.map { "@\($0)" }.joined(separator: "  ")).font(.caption)
             }
         } header: {
             Text("Tag people (Instagram)")
         } footer: {
-            Text("Up to 20 accounts. Instagram decides whether they're notified. Facebook stories can't tag people.")
+            Text(mode == .story
+                 ? "Up to 20 accounts. Instagram decides whether they're notified. Facebook stories can't tag people."
+                 : "Up to 20 accounts, tagged on Instagram only. On a carousel, the first photo carries the tags.")
         }
     }
 
@@ -464,6 +489,42 @@ struct ComposeView: View {
         }
     }
 
+    /// Best effort: without it Compose works as before and the server decides.
+    private func loadGate() async {
+        if let plan: CurrentPlan = try? await TRPCClient.shared.query("billing.currentPlan") { gate = plan.platformGate }
+    }
+
+    private struct BoardsInput: Encodable { let channelId: String }
+    private struct CreateBoardInput: Encodable { let channelId: String; let name: String }
+    private struct CreatedBoard: Decodable { let board: PinterestBoard }
+
+    private func loadBoards(_ ch: Channel) async {
+        pinterestErrors[ch.id] = nil
+        pinterestBoards[ch.id] = nil
+        do {
+            pinterestBoards[ch.id] = try await TRPCClient.shared.query("pinterest.boards", input: BoardsInput(channelId: ch.id))
+        } catch let e as APIError where e.isUnauthorized {
+            await session.handleUnauthorized()
+        } catch {
+            if !Task.isCancelled { pinterestErrors[ch.id] = error.localizedDescription }
+        }
+    }
+
+    /// nil on success, else what to show.
+    private func createBoard(_ ch: Channel, name: String) async -> String? {
+        do {
+            let made: CreatedBoard = try await TRPCClient.shared.mutate("pinterest.createBoard", input: CreateBoardInput(channelId: ch.id, name: name))
+            pinterestBoards[ch.id]?.boards.append(made.board)
+            pinterestChoices[ch.id] = PinterestChoice(made.board)
+            return nil
+        } catch let e as APIError where e.isUnauthorized {
+            await session.handleUnauthorized()
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
     private struct CreatorInfoInput: Encodable { let channelId: String }
 
     private func loadCreator(_ ch: Channel) async {
@@ -517,6 +578,7 @@ struct ComposeView: View {
         captionOverrides = [:]
         campaignLabel = ""
         tiktokDrafts = [:]
+        pinterestChoices = [:]
         youtubeTitle = ""
         youtubePrivacy = "public"
     }

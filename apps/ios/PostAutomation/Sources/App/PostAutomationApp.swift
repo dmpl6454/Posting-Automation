@@ -115,6 +115,7 @@ struct AccountView: View {
     var embedded = false
     @Environment(SessionStore.self) private var session
     @State private var signingOut = false
+    @State private var trialLine: String?
 
     var body: some View {
         MaybeNavigationStack(embedded: embedded) {
@@ -124,6 +125,13 @@ struct AccountView: View {
                         LabeledContent("Name", value: user.name ?? "—")
                         LabeledContent("Email", value: user.email)
                         if let role = user.appRole { LabeledContent("Access", value: role.capitalized) }
+                    }
+                    if let trialLine {
+                        Section {
+                            Label(trialLine, systemImage: "clock").accessibilityIdentifier("account.trial")
+                        } footer: {
+                            Text("Your trial includes every platform. Facebook, Instagram and Threads stay free.")
+                        }
                     }
                     if !user.memberships.isEmpty {
                         Section {
@@ -170,11 +178,15 @@ struct AccountView: View {
                 }
                 Section {
                     LabeledContent("API", value: APIConfig.baseURL.host ?? "")
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
+                    LabeledContent("Version", value: "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"))")
                 }
                 .font(.footnote)
             }
             .navigationTitle("Account")
+            .task(id: session.activeOrganization?.id) {
+                let plan: CurrentPlan? = try? await TRPCClient.shared.query("billing.currentPlan")
+                trialLine = plan?.platformGate?.trialLine()
+            }
         }
     }
 }
