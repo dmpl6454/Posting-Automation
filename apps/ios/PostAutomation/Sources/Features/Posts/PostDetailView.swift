@@ -179,6 +179,11 @@ struct PostDetailView: View {
                     Text("Retried \(n) time\(n == 1 ? "" : "s")").font(.caption2).foregroundStyle(.secondary)
                 }
             }
+            if t.isTestPin {
+                Label("Test only, not public", systemImage: "exclamationmark.triangle")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.orange)
+                Text(PinterestRules.testMode).font(.caption2).foregroundStyle(.secondary)
+            }
             if let line = PostRules.firstCommentLine(t.metadata?.firstComment) {
                 Text(line.text).font(.caption).foregroundStyle(color(line.tone))
             }

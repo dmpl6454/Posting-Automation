@@ -75,7 +75,7 @@ struct Platform: Hashable {
         case "MEDIUM": return "text.book.closed"
         case "DEVTO": return "chevron.left.forwardslash.chevron.right"
         case "WORDPRESS": return "w.square"
-        case "SNAPCHAT": return "ghost"
+        case "SNAPCHAT": return "camera.viewfinder"  // SF Symbols has no ghost
         default: return "network"
         }
     }
@@ -149,6 +149,7 @@ struct PostTarget: Decodable, Identifiable, Hashable {
 
     var publishedURL: URL? { publishedUrl.flatMap(URL.init(string:)) }
     var needsCheck: Bool { ambiguousAt != nil }
+    var isTestPin: Bool { status == .PUBLISHED && metadata?.pinterestSandbox == true }
 
     enum CodingKeys: String, CodingKey {
         case id, status, publishedUrl, errorMessage, publishedAt, channel
@@ -192,12 +193,15 @@ struct TargetMetadata: Decodable, Hashable {
     }
     var platformDelete: PlatformDelete?
     var firstComment: FirstComment?
+    /// A Pin made in Pinterest's test environment: "published", but not public.
+    var pinterestSandbox: Bool?
 
-    enum CodingKeys: String, CodingKey { case platformDelete, firstComment }
+    enum CodingKeys: String, CodingKey { case platformDelete, firstComment, pinterestSandbox }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         platformDelete = try? c.decodeIfPresent(PlatformDelete.self, forKey: .platformDelete)
         firstComment = try? c.decodeIfPresent(FirstComment.self, forKey: .firstComment)
+        pinterestSandbox = try? c.decodeIfPresent(Bool.self, forKey: .pinterestSandbox)
     }
     init(platformDelete: PlatformDelete? = nil, firstComment: FirstComment? = nil) {
         self.platformDelete = platformDelete
@@ -286,6 +290,8 @@ struct CreatePostInput: Encodable {
     var captionOverrides: [String: String]? = nil
     var campaignLabel: String? = nil
     var tiktok: TikTokInput? = nil
+    var pinterest: PinterestInput? = nil
+    var instagramTags: [String]? = nil
     var metadata: PostMetadataInput? = nil
 }
 
